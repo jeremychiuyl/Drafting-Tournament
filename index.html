@@ -657,7 +657,7 @@
       changeTheme(saved);
     }
 
-    // Filter out X and TBC entries automatically
+    // Strips trailing 'x' or 'tbc' indicators from names while retaining the name itself
     function parseWhatsAppList() {
       const rawText = document.getElementById("whatsappRawInput").value;
       if (!rawText.trim()) {
@@ -667,27 +667,30 @@
 
       const lines = rawText.split('\n');
       const parsedPlayers = [];
-      let filteredCount = 0;
+      let modifiedCount = 0;
+
+      // Regex matching x or tbc with surrounding delimiters (- _ ( [ spaces)
+      const cleanRegex = /\s*[-_\(\[]*\b(x|tbc|tbd)\b[\)\]]*\s*/gi;
 
       lines.forEach(line => {
         let cleaned = line.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
         const match = cleaned.match(/^\d+[\.\)\s\-]+(.*)/);
         if (match && match[1]) {
-          let playerName = match[1].trim();
+          let originalName = match[1].trim();
+          let playerName = originalName.replace(cleanRegex, '').trim();
           
-          // Regex to identify entries with X, (X), TBC, (TBC), TBD at the end
-          const isInvalid = /(?:\b|_|\(|\s)(?:X|TBC|TBD|\(X\)|\(TBC\)|\(TBD\))(?:\)|_|\s|$)/i.test(playerName);
+          if (playerName !== originalName) {
+            modifiedCount++;
+          }
           
-          if (isInvalid) {
-            filteredCount++;
-          } else if (playerName.length > 0) {
+          if (playerName.length > 0) {
             parsedPlayers.push(playerName);
           }
         }
       });
 
       if (parsedPlayers.length === 0) {
-        alert("⚠️ 無法辨識名單或所有名字均標記為 X/TBC！");
+        alert("⚠️ 無法辨識名單！請確定訊息格式包含序號（例如：1. 名字）。");
         return;
       }
 
@@ -702,8 +705,8 @@
       toggleAdminTeamMode();
 
       let msg = `⚡ 成功解析 ${count} 位球員！`;
-      if (filteredCount > 0) {
-        msg += `\n🚫 已自動剔除 ${filteredCount} 個 X / TBC 項目。`;
+      if (modifiedCount > 0) {
+        msg += `\n🧹 已為 ${modifiedCount} 位球員移除尾隨的 X / TBC 標記並保留姓名。`;
       }
       if (count % 4 !== 0) {
         msg += `\n⚠️ 提醒：目前解析出 ${count} 人，並非 4 的倍數 (例如 8, 12, 16, 20 人)。請檢查名單或增刪球員。`;
@@ -1072,14 +1075,14 @@
 
         const expectedCaptain = currentSnakeOrder[turnIndex];
 
-        // Enforce max 4 players per team
+        // Enforce maximum of 4 players per team
         let targetTeamCount = 0;
         Object.values(currentData.players || {}).forEach(p => {
           if (p.pickedBy === expectedCaptain) targetTeamCount++;
         });
 
         if (targetTeamCount >= 4) {
-          return currentData; // Strict block: Cannot pick more than 4 players
+          return currentData; // Cannot pick more than 4 players for a team
         }
 
         // Validate permissions: Must be current turn captain OR Admin

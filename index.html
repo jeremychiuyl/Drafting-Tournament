@@ -413,6 +413,7 @@
     }
   </style>
 
+  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
 </head>
@@ -430,6 +431,7 @@
     </div>
   </header>
 
+  <!-- Identity Select Bar -->
   <div class="card identity-bar">
     <label for="roleSelect">👤 身份：</label>
     <select id="roleSelect" onchange="handleRoleChange()">
@@ -444,10 +446,12 @@
     <span id="adminBadge" style="display:none; color: var(--admin-color); font-weight:bold;">[Admin 自由選擇模式]</span>
   </div>
 
+  <!-- Status Card -->
   <div class="card status-card">
     <h2 id="statusTitle">載入中...</h2>
     <p id="statusDesc">正在連接資料庫...</p>
     
+    <!-- Confirm Pick Bar -->
     <div class="confirm-bar" id="confirmBar">
       <span>已選擇：<strong id="stagedPlayerName">--</strong></span>
       <div class="confirm-btns">
@@ -457,9 +461,11 @@
     </div>
   </div>
 
+  <!-- Admin Panel -->
   <div class="card admin-section" id="adminPanel">
     <h3>⚙️ 管理員專區</h3>
 
+    <!-- Smart WhatsApp Ingestion -->
     <div class="admin-setting-group" style="background: rgba(42,157,143,0.1); padding: 10px; border-radius: 8px; border: 1px solid var(--confirm-color);">
       <p style="font-size:0.95rem; font-weight:bold; color: var(--confirm-color);">📋 智能匯入 WhatsApp 報名名單：</p>
       <textarea id="whatsappRawInput" style="height:70px;" placeholder="直接在此貼上包含頭銜、序號的 WhatsApp 訊息..."></textarea>
@@ -500,12 +506,15 @@
     </div>
   </div>
 
+  <!-- Main Grid -->
   <div class="layout-grid">
+    <!-- Player Pool -->
     <div class="card pool-section">
       <h2>🏀 候選球員池</h2>
       <div id="playerPool" class="player-buttons"></div>
     </div>
 
+    <!-- Teams Roster -->
     <div class="card">
       <h2 class="teams-section-title">📋 各隊陣容 (每隊限 4 人)</h2>
       <div class="teams-grid">
@@ -531,12 +540,14 @@
         </div>
       </div>
       
+      <!-- Randomize Order Button post completion -->
       <div class="shuffle-btn-container" id="shuffleContainer" style="display:none;">
         <button class="btn-admin-warn" style="width: auto; padding: 8px 16px;" onclick="shuffleTeamOrders()">🎲 隨機打亂隊伍成員順序</button>
       </div>
     </div>
   </div>
 
+  <!-- Simple Admin Password Modal -->
   <div class="modal" id="loginModal">
     <div class="modal-content">
       <h3>🔑 管理員驗證</h3>
@@ -549,6 +560,7 @@
     </div>
   </div>
 
+  <!-- Re-pick / Replace Confirmation Modal -->
   <div class="modal" id="replaceModal">
     <div class="modal-content">
       <h3>⚠️ 替換已挑選球員</h3>
@@ -560,6 +572,7 @@
     </div>
   </div>
 
+  <!-- Online Presence Modal -->
   <div class="modal" id="onlineModal">
     <div class="modal-content">
       <h3>👥 在線成員狀態</h3>
@@ -606,6 +619,28 @@
 
     const defaultNames = { Captain_A: "隊長 A", Captain_B: "隊長 B", Captain_C: "隊長 C", Captain_D: "隊長 D", Captain_E: "隊長 E" };
 
+    // Helper: Compute turnIndex based on player counts according to the snake order sequence
+    function computeNextTurnIndex(players, teamCount) {
+      const order = snakeOrderPresets[teamCount] || [];
+      let counts = { Captain_A: 0, Captain_B: 0, Captain_C: 0, Captain_D: 0, Captain_E: 0 };
+      
+      Object.values(players || {}).forEach(p => {
+        if (p.pickedBy && counts[p.pickedBy] !== undefined) {
+          counts[p.pickedBy]++;
+        }
+      });
+
+      for (let i = 0; i < order.length; i++) {
+        const cap = order[i];
+        if (counts[cap] > 0) {
+          counts[cap]--;
+        } else {
+          return i;
+        }
+      }
+      return order.length; // Draft completed
+    }
+
     // Theme Management
     function changeTheme(theme) {
       localStorage.setItem("appTheme", theme);
@@ -622,6 +657,7 @@
       changeTheme(saved);
     }
 
+    // Filter out X and TBC entries automatically
     function parseWhatsAppList() {
       const rawText = document.getElementById("whatsappRawInput").value;
       if (!rawText.trim()) {
@@ -631,20 +667,27 @@
 
       const lines = rawText.split('\n');
       const parsedPlayers = [];
+      let filteredCount = 0;
 
       lines.forEach(line => {
         let cleaned = line.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
         const match = cleaned.match(/^\d+[\.\)\s\-]+(.*)/);
         if (match && match[1]) {
           let playerName = match[1].trim();
-          if (playerName.length > 0) {
+          
+          // Regex to identify entries with X, (X), TBC, (TBC), TBD at the end
+          const isInvalid = /(?:\b|_|\(|\s)(?:X|TBC|TBD|\(X\)|\(TBC\)|\(TBD\))(?:\)|_|\s|$)/i.test(playerName);
+          
+          if (isInvalid) {
+            filteredCount++;
+          } else if (playerName.length > 0) {
             parsedPlayers.push(playerName);
           }
         }
       });
 
       if (parsedPlayers.length === 0) {
-        alert("⚠️ 無法辨識名單！請確定訊息格式包含序號（例如：1. 名字）。");
+        alert("⚠️ 無法辨識名單或所有名字均標記為 X/TBC！");
         return;
       }
 
@@ -659,6 +702,9 @@
       toggleAdminTeamMode();
 
       let msg = `⚡ 成功解析 ${count} 位球員！`;
+      if (filteredCount > 0) {
+        msg += `\n🚫 已自動剔除 ${filteredCount} 個 X / TBC 項目。`;
+      }
       if (count % 4 !== 0) {
         msg += `\n⚠️ 提醒：目前解析出 ${count} 人，並非 4 的倍數 (例如 8, 12, 16, 20 人)。請檢查名單或增刪球員。`;
       }
@@ -866,24 +912,7 @@
         });
 
         currentData.players = updatedPlayers;
-
-        if (replaceMode === 'repick') {
-          const currentSnakeOrder = snakeOrderPresets[teamCount];
-          let captainCounts = { Captain_A: 0, Captain_B: 0, Captain_C: 0, Captain_D: 0, Captain_E: 0 };
-          Object.values(updatedPlayers).forEach(p => { if (p.pickedBy) captainCounts[p.pickedBy]++; });
-
-          let newTurnIndex = 0;
-          for (let i = 0; i < currentSnakeOrder.length; i++) {
-            const cap = currentSnakeOrder[i];
-            if (captainCounts[cap] > 0) {
-              captainCounts[cap]--;
-            } else {
-              newTurnIndex = i;
-              break;
-            }
-          }
-          currentData.turnIndex = newTurnIndex;
-        }
+        currentData.turnIndex = computeNextTurnIndex(updatedPlayers, teamCount);
 
         return currentData;
       }, (err, committed) => {
@@ -1007,29 +1036,12 @@
       db.ref("draft").transaction((currentData) => {
         if (!currentData) return currentData;
         const teamCount = currentData.teamCount || 4;
-        const currentSnakeOrder = snakeOrderPresets[teamCount];
 
         if (currentData.players && currentData.players[playerId]) {
           currentData.players[playerId].pickedBy = null;
         }
 
-        let captainPlayerCount = 0;
-        Object.values(currentData.players).forEach(p => {
-          if (p.pickedBy === captainKey) captainPlayerCount++;
-        });
-
-        let count = 0;
-        let newTurnIndex = 0;
-        for (let i = 0; i < currentSnakeOrder.length; i++) {
-          if (currentSnakeOrder[i] === captainKey) {
-            if (count === captainPlayerCount) {
-              newTurnIndex = i;
-              break;
-            }
-            count++;
-          }
-        }
-        currentData.turnIndex = newTurnIndex;
+        currentData.turnIndex = computeNextTurnIndex(currentData.players, teamCount);
         return currentData;
       });
     }
@@ -1060,12 +1072,22 @@
 
         const expectedCaptain = currentSnakeOrder[turnIndex];
 
-        // If Admin, bypass role check; otherwise must match current turn captain
-        if (myRole !== "Admin" && myRole !== expectedCaptain) return; 
+        // Enforce max 4 players per team
+        let targetTeamCount = 0;
+        Object.values(currentData.players || {}).forEach(p => {
+          if (p.pickedBy === expectedCaptain) targetTeamCount++;
+        });
+
+        if (targetTeamCount >= 4) {
+          return currentData; // Strict block: Cannot pick more than 4 players
+        }
+
+        // Validate permissions: Must be current turn captain OR Admin
+        if (myRole !== "Admin" && myRole !== expectedCaptain) return currentData; 
 
         if (currentData.players && currentData.players[playerId] && !currentData.players[playerId].pickedBy) {
           currentData.players[playerId].pickedBy = expectedCaptain;
-          currentData.turnIndex = turnIndex + 1;
+          currentData.turnIndex = computeNextTurnIndex(currentData.players, teamCount);
         }
 
         return currentData;
@@ -1073,7 +1095,7 @@
         if (committed) {
           stagedPlayerId = null;
         } else {
-          alert("動作無效：現在不是你的 Turn，或該球員已被其他人搶選！");
+          alert("動作無效：該隊伍已滿 4 人、現在不是該隊伍的 Turn，或該球員已被其他人搶選！");
           stagedPlayerId = null;
         }
       });

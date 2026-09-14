@@ -47,6 +47,21 @@
       transition: background 0.3s, color 0.3s;
     }
 
+    /* Page Level Gate Protection */
+    #pageGateOverlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-color);
+      z-index: 99999;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
     header { 
       display: flex;
       justify-content: center;
@@ -458,6 +473,17 @@
 </head>
 <body>
 
+  <!-- Full Page Gate Overlay for Password Verification -->
+  <div id="pageGateOverlay">
+    <div class="modal-content" style="box-shadow: 0 8px 24px rgba(0,0,0,0.2);">
+      <h2 style="color: var(--primary-color); margin-bottom: 8px;">🔒 訪問驗證</h2>
+      <p style="margin-bottom: 16px; font-size: 0.95rem; color: #666;">進入此選秀頁面前，請先輸入訪問密碼：</p>
+      <input type="password" id="pageGatePasswordInput" placeholder="請輸入頁面密碼" style="margin-bottom: 12px; width: 100%;" onkeydown="if(event.key==='Enter') checkPagePasscode()">
+      <button class="btn-confirm" style="width: 100%; padding: 12px; font-size: 1rem;" onclick="checkPagePasscode()">解鎖並進入</button>
+      <p id="pageGateError" style="color: red; margin-top: 10px; font-size: 0.85rem; display: none;">❌ 密碼錯誤，請重新輸入！</p>
+    </div>
+  </div>
+
   <header>
     <h1>🏆 開心選秀</h1>
     <div class="theme-selector">
@@ -503,6 +529,15 @@
   <!-- Admin Panel -->
   <div class="card admin-section" id="adminPanel">
     <h3>⚙️ 管理員專區</h3>
+
+    <!-- Page Access Password Settings -->
+    <div class="admin-setting-group" style="background: rgba(142,36,170,0.08); padding: 10px; border-radius: 8px; border: 1px solid var(--admin-color);">
+      <p style="font-size:0.95rem; font-weight:bold; color: var(--admin-color);">🔐 設定全頁面進入密碼 (Set Page Access Passcode)：</p>
+      <div style="display: flex; gap: 8px; margin-top: 6px;">
+        <input type="text" id="adminPasscodeSettingInput" placeholder="自訂進入密碼..." style="flex: 1; max-width: 100%;">
+        <button class="btn-admin" style="width: auto; padding: 0 16px; white-space: nowrap;" onclick="updatePagePasscode()">💾 儲存密碼</button>
+      </div>
+    </div>
 
     <!-- WhatsApp Ingestion -->
     <div class="admin-setting-group" style="background: rgba(42,157,143,0.1); padding: 10px; border-radius: 8px; border: 1px solid var(--confirm-color);">
@@ -656,6 +691,7 @@
     };
 
     const ADMIN_PASSWORD = "admin20141029";
+    let activePagePasscode = "1234"; // Default passcode fallback
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
@@ -694,6 +730,30 @@
     let currentWheelAngle = 0;
     let wheelAnimationId = null;
     const colors = ["#e76f51", "#2a9d8f", "#e9c46a", "#f4a261", "#2b5c8f"];
+
+    /* ---------------- PAGE PASSCODE PROTECTION ---------------- */
+    function checkPagePasscode() {
+      const input = document.getElementById("pageGatePasswordInput").value.trim();
+      const errEl = document.getElementById("pageGateError");
+      if (input === activePagePasscode) {
+        document.getElementById("pageGateOverlay").style.display = "none";
+        errEl.style.display = "none";
+      } else {
+        errEl.style.display = "block";
+      }
+    }
+
+    function updatePagePasscode() {
+      if (!isAdminLoggedIn) return;
+      const newCode = document.getElementById("adminPasscodeSettingInput").value.trim();
+      if (!newCode) {
+        alert("⚠️ 密碼不能為空！");
+        return;
+      }
+      db.ref("draftPasscode").set(newCode, (err) => {
+        if (!err) alert("✅ 頁面訪問密碼已更新！");
+      });
+    }
 
     function computeNextTurnIndex(players, data) {
       const order = getSnakeOrder(data);
@@ -1547,6 +1607,18 @@
     }
 
     // Listeners
+    db.ref("draftPasscode").on("value", (snapshot) => {
+      const code = snapshot.val();
+      if (code) {
+        activePagePasscode = code.toString();
+        const inputSetting = document.getElementById("adminPasscodeSettingInput");
+        if (inputSetting) inputSetting.value = activePagePasscode;
+      } else {
+        // Default passcode if not explicitly set in database
+        db.ref("draftPasscode").set("1234");
+      }
+    });
+
     db.ref("draft").on("value", (snapshot) => {
       const isFirstLoad = !latestData;
       const data = snapshot.val();

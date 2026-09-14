@@ -61,7 +61,6 @@
       text-align: center;
     }
 
-    /* Theme Selector Top Right Positioned Absolutely */
     .theme-selector {
       position: absolute;
       right: 0;
@@ -432,7 +431,7 @@
       border-radius: 8px;
       padding: 8px;
       margin-top: 10px;
-      max-height: 120px;
+      max-height: 140px;
       overflow-y: auto;
       text-align: left;
     }
@@ -441,7 +440,6 @@
       font-size: 0.9rem;
     }
 
-    /* Desktop View Adjustments */
     @media (min-width: 850px) {
       body { padding: 20px; }
       h1 { font-size: 2rem; }
@@ -506,7 +504,7 @@
   <div class="card admin-section" id="adminPanel">
     <h3>⚙️ 管理員專區</h3>
 
-    <!-- Smart WhatsApp Ingestion -->
+    <!-- WhatsApp Ingestion -->
     <div class="admin-setting-group" style="background: rgba(42,157,143,0.1); padding: 10px; border-radius: 8px; border: 1px solid var(--confirm-color);">
       <p style="font-size:0.95rem; font-weight:bold; color: var(--confirm-color);">📋 智能匯入 WhatsApp 報名名單：</p>
       <textarea id="whatsappRawInput" style="height:70px;" placeholder="直接在此貼上包含頭銜、序號的 WhatsApp 訊息..."></textarea>
@@ -550,13 +548,11 @@
 
   <!-- Main Grid -->
   <div class="layout-grid">
-    <!-- Player Pool -->
     <div class="card pool-section">
       <h2>🏀 候選球員池</h2>
       <div id="playerPool" class="player-buttons"></div>
     </div>
 
-    <!-- Teams Roster -->
     <div class="card">
       <h2 class="teams-section-title">📋 各隊陣容 (每隊限 4 人)</h2>
       <div class="teams-grid">
@@ -582,14 +578,13 @@
         </div>
       </div>
       
-      <!-- Randomize Order Button post completion -->
       <div class="shuffle-btn-container" id="shuffleContainer" style="display:none;">
         <button class="btn-admin-warn" style="width: auto; padding: 8px 16px;" onclick="shuffleTeamOrders()">🎲 隨機打亂隊伍成員順序</button>
       </div>
     </div>
   </div>
 
-  <!-- Live Wheel Modal -->
+  <!-- Synchronized Wheel Modal -->
   <div class="modal" id="wheelModal">
     <div class="modal-content">
       <h3>🎡 隊長選秀順序抽籤</h3>
@@ -604,18 +599,24 @@
         <button class="btn-admin-warn" id="spinBtn" style="width:100%;" onclick="triggerNextSpin()">🎯 開始轉動轉盤</button>
       </div>
 
+      <!-- Admin Decision Panel when Wheel Finish -->
+      <div id="adminDecisionPanel" style="display:none; margin-top:10px; gap:8px; flex-direction:column;">
+        <button class="btn-confirm" onclick="applyWheelOrderToDraft()">✅ 套用順序至選秀 (Apply Order)</button>
+        <button class="btn-cancel" onclick="cancelWheelOrder()">🔄 取消並重抽 (Cancel & Redraft)</button>
+      </div>
+
       <div class="order-results-box">
         <p style="font-weight:bold; font-size:0.85rem; margin-bottom:4px; color:var(--primary-color);">抽籤結果順序：</p>
         <ol id="wheelResultsList"></ol>
       </div>
 
-      <div class="modal-btns">
+      <div class="modal-btns" id="closeModalContainer">
         <button id="closeWheelBtn" style="padding: 8px 16px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-color); border-radius:8px; cursor:pointer;" onclick="closeWheelModal()">關閉視窗</button>
       </div>
     </div>
   </div>
 
-  <!-- Simple Admin Password Modal -->
+  <!-- Password Verification Modal -->
   <div class="modal" id="loginModal">
     <div class="modal-content">
       <h3>🔑 管理員驗證</h3>
@@ -628,19 +629,7 @@
     </div>
   </div>
 
-  <!-- Re-pick / Replace Confirmation Modal -->
-  <div class="modal" id="replaceModal">
-    <div class="modal-content">
-      <h3>⚠️ 替換已挑選球員</h3>
-      <p id="replaceModalText" style="margin-bottom: 16px; font-size: 0.95rem; line-height: 1.5;"></p>
-      <div class="modal-btns">
-        <button class="btn-admin" onclick="resolvePlayerReplace('direct')">直接替換隊伍內球員</button>
-        <button class="btn-admin-warn" onclick="resolvePlayerReplace('repick')">退回球員池 (由隊長重新挑選)</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Online Presence Modal -->
+  <!-- Presence Modal -->
   <div class="modal" id="onlineModal">
     <div class="modal-content">
       <h3>👥 在線成員狀態</h3>
@@ -654,7 +643,6 @@
   </div>
 
   <script>
-    // Firebase Setup
     const firebaseConfig = {
       apiKey: "AIzaSyCRyu3cnicMi3CunpiPGstUJp-uWxMCQ8c",
       authDomain: "drafting-tournament.firebaseapp.com",
@@ -673,7 +661,6 @@
 
     const baseCaptainList = ["Captain_A", "Captain_B", "Captain_C", "Captain_D", "Captain_E"];
 
-    // Dynamic Snake Order Builder based on custom captain sequence
     function buildSnakeOrder(captainOrder) {
       const order = [];
       const numCaptains = captainOrder.length;
@@ -687,7 +674,6 @@
       return order;
     }
 
-    // Dynamic preset resolver based on database state or fallback
     function getSnakeOrder(data) {
       const teamCount = (data && data.teamCount) ? data.teamCount : 4;
       if (data && data.captainOrder && data.captainOrder.length === teamCount) {
@@ -701,16 +687,13 @@
     let latestData = null;
     let stagedPlayerId = null; 
     let mySessionRef = null;
-    let pendingReplaceCallback = null;
 
-    const defaultNames = { Captain_A: "隊長 A", Captain_B: "隊長 B", Captain_C: "隊長 C", Captain_D: "隊長 D", Captain_E: "隊長 E" };
+    const defaultNames = { Captain_A: "隊長 A", Captain_B: "隊長 B", Captain_C: "隊长 C", Captain_D: "隊長 D", Captain_E: "隊長 E" };
 
-    // Wheel Variables
     let currentWheelAngle = 0;
     let wheelAnimationId = null;
     const colors = ["#e76f51", "#2a9d8f", "#e9c46a", "#f4a261", "#2b5c8f"];
 
-    // Helper: Compute turnIndex based on player counts according to current snake sequence
     function computeNextTurnIndex(players, data) {
       const order = getSnakeOrder(data);
       let counts = { Captain_A: 0, Captain_B: 0, Captain_C: 0, Captain_D: 0, Captain_E: 0 };
@@ -729,10 +712,9 @@
           return i;
         }
       }
-      return order.length; // Draft completed
+      return order.length;
     }
 
-    // Theme Management
     function changeTheme(theme) {
       localStorage.setItem("appTheme", theme);
       if (theme === "system") {
@@ -748,7 +730,6 @@
       changeTheme(saved);
     }
 
-    // Strips trailing 'x' or 'tbc' indicators from names while retaining the name itself
     function parseWhatsAppList() {
       const rawText = document.getElementById("whatsappRawInput").value;
       if (!rawText.trim()) {
@@ -759,7 +740,6 @@
       const lines = rawText.split('\n');
       const parsedPlayers = [];
       let modifiedCount = 0;
-
       const cleanRegex = /\s*[-_\(\[]*\b(x|tbc|tbd)\b[\)\]]*\s*/gi;
 
       lines.forEach(line => {
@@ -768,14 +748,8 @@
         if (match && match[1]) {
           let originalName = match[1].trim();
           let playerName = originalName.replace(cleanRegex, '').trim();
-          
-          if (playerName !== originalName) {
-            modifiedCount++;
-          }
-          
-          if (playerName.length > 0) {
-            parsedPlayers.push(playerName);
-          }
+          if (playerName !== originalName) modifiedCount++;
+          if (playerName.length > 0) parsedPlayers.push(playerName);
         }
       });
 
@@ -785,7 +759,6 @@
       }
 
       document.getElementById("customPlayersInput").value = parsedPlayers.join(", ");
-
       const count = parsedPlayers.length;
       if (count === 8) document.getElementById("teamCountSelect").value = "2";
       else if (count === 12) document.getElementById("teamCountSelect").value = "3";
@@ -793,15 +766,7 @@
       else if (count === 20) document.getElementById("teamCountSelect").value = "5";
 
       toggleAdminTeamMode();
-
-      let msg = `⚡ 成功解析 ${count} 位球員！`;
-      if (modifiedCount > 0) {
-        msg += `\n🧹 已為 ${modifiedCount} 位球員移除尾隨的 X / TBC 標記並保留姓名。`;
-      }
-      if (count % 4 !== 0) {
-        msg += `\n⚠️ 提醒：目前解析出 ${count} 人，並非 4 的倍數 (例如 8, 12, 16, 20 人)。請檢查名單或增刪球員。`;
-      }
-      alert(msg);
+      alert(`⚡ 成功解析 ${count} 位球員！`);
     }
 
     function initVisitorPresence() {
@@ -873,7 +838,6 @@
       } else {
         alert("⚠️ 密碼錯誤，請重新輸入！");
         document.getElementById("adminPasswordInput").value = "";
-        document.getElementById("adminPasswordInput").focus();
       }
     }
 
@@ -926,11 +890,12 @@
       label.innerText = `3. 球員名單 (${count * 4} 位，英文逗號隔開)：`;
     }
 
-    // Interactive Visual Wheel Methods
+    /* ---------------- WHEEL ENGINE (FIXED & ENHANCED) ---------------- */
     function startWheelProcess() {
       if (!isAdminLoggedIn) return;
       const teamCount = parseInt(document.getElementById("teamCountSelect").value);
       const candidates = baseCaptainList.slice(0, teamCount);
+      currentWheelAngle = 0;
 
       db.ref("wheelState").set({
         active: true,
@@ -938,7 +903,8 @@
         drawnOrder: [],
         targetAngle: 0,
         isSpinning: false,
-        winner: null
+        winner: null,
+        isFinished: false
       });
     }
 
@@ -946,16 +912,22 @@
       if (!isAdminLoggedIn) return;
       db.ref("wheelState").once("value", (snap) => {
         const w = snap.val();
-        if (!w || !w.remainingCaptains || w.remainingCaptains.length === 0 || w.isSpinning) return;
+        if (!w || !w.remainingCaptains || w.remainingCaptains.length <= 1 || w.isSpinning) return;
 
         const count = w.remainingCaptains.length;
         const winnerIndex = Math.floor(Math.random() * count);
         const arc = (2 * Math.PI) / count;
         
-        // Calculate stop angle (aligned with top pointer at 270 deg)
-        const targetSectorAngle = (2 * Math.PI) - (winnerIndex * arc + arc / 2);
-        const extraRotations = (5 + Math.floor(Math.random() * 3)) * 2 * Math.PI;
-        const finalAngle = currentWheelAngle + extraRotations + (targetSectorAngle - (currentWheelAngle % (2 * Math.PI)));
+        // Exact angle math: align sector center with pointer at 1.5 * PI (270 deg)
+        const targetSectorCenter = winnerIndex * arc + arc / 2;
+        const desiredFinalAngle = (1.5 * Math.PI) - targetSectorCenter;
+        
+        const extraRounds = (5 + Math.floor(Math.random() * 3)) * 2 * Math.PI;
+        
+        // Ensure angle always rotates forward
+        let delta = (desiredFinalAngle - currentWheelAngle) % (2 * Math.PI);
+        if (delta < 0) delta += 2 * Math.PI;
+        const finalAngle = currentWheelAngle + extraRounds + delta;
 
         db.ref("wheelState").update({
           isSpinning: true,
@@ -968,6 +940,7 @@
     function handleWheelStateChange(wData) {
       const modal = document.getElementById("wheelModal");
       const adminControls = document.getElementById("wheelAdminControls");
+      const adminDecisionPanel = document.getElementById("adminDecisionPanel");
       const statusText = document.getElementById("wheelStatusText");
       const spinBtn = document.getElementById("spinBtn");
       const cNames = (latestData && latestData.captainNames) ? latestData.captainNames : defaultNames;
@@ -978,35 +951,50 @@
       }
 
       modal.style.display = "flex";
-      adminControls.style.display = isAdminLoggedIn ? "block" : "none";
+
+      const remaining = wData.remainingCaptains || [];
+      const drawn = wData.drawnOrder || [];
 
       // Render Order List
       const resultsList = document.getElementById("wheelResultsList");
       resultsList.innerHTML = "";
-      const drawn = wData.drawnOrder || [];
       drawn.forEach(capKey => {
         const li = document.createElement("li");
         li.innerText = cNames[capKey] || capKey;
         resultsList.appendChild(li);
       });
 
-      const remaining = wData.remainingCaptains || [];
-
-      if (remaining.length === 0) {
-        statusText.innerText = "🎉 順序完全決定！";
-        if (spinBtn) spinBtn.disabled = true;
-
-        if (isAdminLoggedIn && drawn.length > 0) {
-          db.ref("draft").transaction((curr) => {
-            if (!curr) return curr;
-            curr.captainOrder = drawn;
-            curr.turnIndex = computeNextTurnIndex(curr.players, curr);
-            return curr;
+      // Point 2: Auto-assign the last remaining captain without spinning
+      if (remaining.length === 1 && !wData.isSpinning && !wData.isFinished) {
+        if (isAdminLoggedIn) {
+          const lastCaptain = remaining[0];
+          const finalOrder = [...drawn, lastCaptain];
+          db.ref("wheelState").update({
+            remainingCaptains: [],
+            drawnOrder: finalOrder,
+            winner: lastCaptain,
+            isFinished: true
           });
         }
+        return;
+      }
+
+      if (wData.isFinished || remaining.length === 0) {
+        statusText.innerText = "🎉 所有隊長順序已順利抽籤完畢！";
+        adminControls.style.display = "none";
+
+        // Point 3: Choice for Admin to Confirm or Cancel
+        if (isAdminLoggedIn) {
+          adminDecisionPanel.style.display = "flex";
+        } else {
+          adminDecisionPanel.style.display = "none";
+        }
+        drawWheel(currentWheelAngle, [], cNames);
       } else if (wData.isSpinning) {
         statusText.innerText = "🎰 轉盤高速旋轉中...";
-        if (spinBtn) spinBtn.disabled = true;
+        adminControls.style.display = "none";
+        adminDecisionPanel.style.display = "none";
+
         animateWheel(wData.targetAngle, () => {
           if (isAdminLoggedIn) {
             const wIdx = wData.winningIndex;
@@ -1023,6 +1011,9 @@
           }
         });
       } else {
+        adminDecisionPanel.style.display = "none";
+        adminControls.style.display = isAdminLoggedIn ? "block" : "none";
+
         if (wData.winner) {
           statusText.innerText = `✨ 恭喜抽中：${cNames[wData.winner] || wData.winner}！`;
         } else {
@@ -1041,19 +1032,16 @@
       function step(now) {
         const elapsed = now - startTime;
         const progress = Math.min(elapsed / duration, 1);
-        // Ease Out Cubic
-        const easeOut = 1 - Math.pow(1 - progress, 3);
+        const easeOut = 1 - Math.pow(1 - progress, 3); // Ease out cubic
 
         currentWheelAngle = startAngle + (targetAngle - startAngle) * easeOut;
-        
-        if (latestData && db) {
-          db.ref("wheelState").once("value", (snap) => {
-            const w = snap.val();
-            const remaining = (w && w.remainingCaptains) ? w.remainingCaptains : [];
-            const cNames = (latestData && latestData.captainNames) ? latestData.captainNames : defaultNames;
-            drawWheel(currentWheelAngle, remaining, cNames);
-          });
-        }
+
+        db.ref("wheelState").once("value", (snap) => {
+          const w = snap.val();
+          const remaining = (w && w.remainingCaptains) ? w.remainingCaptains : [];
+          const cNames = (latestData && latestData.captainNames) ? latestData.captainNames : defaultNames;
+          drawWheel(currentWheelAngle, remaining, cNames);
+        });
 
         if (progress < 1) {
           wheelAnimationId = requestAnimationFrame(step);
@@ -1078,14 +1066,14 @@
       ctx.clearRect(0, 0, width, height);
 
       if (!captains || captains.length === 0) {
-        ctx.fillStyle = "#888";
+        ctx.fillStyle = "#2a9d8f";
         ctx.beginPath();
         ctx.arc(radius, radius, radius, 0, 2 * Math.PI);
         ctx.fill();
         ctx.fillStyle = "#fff";
-        ctx.font = "bold 16px sans-serif";
+        ctx.font = "bold 18px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("抽籤完畢", radius, radius + 5);
+        ctx.fillText("抽籤完成！", radius, radius + 6);
         return;
       }
 
@@ -1104,9 +1092,10 @@
         ctx.arc(0, 0, radius, sliceAngle, sliceAngle + arc);
         ctx.lineTo(0, 0);
         ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Draw Labels
         ctx.save();
         ctx.fillStyle = "#ffffff";
         ctx.font = "bold 14px sans-serif";
@@ -1120,6 +1109,34 @@
       ctx.restore();
     }
 
+    // Point 3 Actions: Admin Options
+    function applyWheelOrderToDraft() {
+      if (!isAdminLoggedIn) return;
+      db.ref("wheelState").once("value", (snap) => {
+        const w = snap.val();
+        if (!w || !w.drawnOrder) return;
+
+        db.ref("draft").transaction((curr) => {
+          if (!curr) return curr;
+          curr.captainOrder = w.drawnOrder;
+          curr.turnIndex = computeNextTurnIndex(curr.players, curr);
+          return curr;
+        }, (err, committed) => {
+          if (committed) {
+            db.ref("wheelState/active").set(false);
+            alert("✅ 順序已套用至實體選秀中！");
+          }
+        });
+      });
+    }
+
+    function cancelWheelOrder() {
+      if (!isAdminLoggedIn) return;
+      if (confirm("確定要取消這次抽籤結果並重抽嗎？")) {
+        startWheelProcess();
+      }
+    }
+
     function closeWheelModal() {
       if (isAdminLoggedIn) {
         db.ref("wheelState/active").set(false);
@@ -1128,29 +1145,19 @@
       }
     }
 
+    /* ---------------- DRAFT & UI METHODS ---------------- */
     function updatePlayerListSafe() {
       if (!isAdminLoggedIn || !latestData) return;
-
       const teamCount = parseInt(document.getElementById("teamCountSelect").value);
       const inputText = document.getElementById("customPlayersInput").value.trim();
       let newNames = inputText.split(",").map(s => s.trim()).filter(s => s.length > 0);
       const targetCount = teamCount * 4;
 
       if (newNames.length !== targetCount) {
-        alert(`⚠️ 人數不符合！${teamCount} 隊模式需要 ${targetCount} 位球員（目前輸入 ${newNames.length} 位）。`);
+        alert(`⚠️ 人數不符合！${teamCount} 隊模式需要 ${targetCount} 位球員。`);
         return;
       }
 
-      applyPlayerListUpdate(newNames, null, null);
-    }
-
-    function resolvePlayerReplace(mode) {
-      document.getElementById("replaceModal").style.display = "none";
-      if (pendingReplaceCallback) pendingReplaceCallback(mode);
-    }
-
-    function applyPlayerListUpdate(newNames, replaceInfo, replaceMode) {
-      const teamCount = parseInt(document.getElementById("teamCountSelect").value);
       const captainNames = {
         Captain_A: document.getElementById("nameInput-A").value.trim() || defaultNames.Captain_A,
         Captain_B: document.getElementById("nameInput-B").value.trim() || defaultNames.Captain_B
@@ -1159,61 +1166,41 @@
       if (teamCount >= 4) captainNames.Captain_D = document.getElementById("nameInput-D").value.trim() || defaultNames.Captain_D;
       if (teamCount >= 5) captainNames.Captain_E = document.getElementById("nameInput-E").value.trim() || defaultNames.Captain_E;
 
-      const draftRef = db.ref("draft");
-      draftRef.transaction((currentData) => {
+      db.ref("draft").transaction((currentData) => {
         if (!currentData) return currentData;
 
         currentData.teamCount = teamCount;
         currentData.captainNames = captainNames;
 
         const existingPlayers = currentData.players || {};
-        
         const existingByName = {};
         Object.values(existingPlayers).forEach(p => {
           if (p && p.name) existingByName[p.name.trim()] = p;
         });
 
         let updatedPlayers = {};
-
         newNames.forEach((name) => {
           const trimmedName = name.trim();
-          
           if (existingByName[trimmedName]) {
             const existing = existingByName[trimmedName];
-            let pickedBy = existing.pickedBy;
-
-            if (replaceInfo && replaceInfo.oldName === trimmedName && replaceMode === 'repick') {
-              pickedBy = null;
-            }
-
-            updatedPlayers[existing.id] = {
-              id: existing.id,
-              name: trimmedName,
-              pickedBy: pickedBy
-            };
+            updatedPlayers[existing.id] = { id: existing.id, name: trimmedName, pickedBy: existing.pickedBy };
           } else {
             const newId = 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-            updatedPlayers[newId] = {
-              id: newId,
-              name: trimmedName,
-              pickedBy: null
-            };
+            updatedPlayers[newId] = { id: newId, name: trimmedName, pickedBy: null };
           }
         });
 
         currentData.players = updatedPlayers;
         currentData.turnIndex = computeNextTurnIndex(updatedPlayers, currentData);
-
         return currentData;
       }, (err, committed) => {
-        if (committed) alert("✅ 已成功更新球員名單！已選人陣容與順序順利保留。");
-        else alert("⚠️ 更新失敗，請重新嘗試。");
+        if (committed) alert("✅ 已成功更新球員名單！");
       });
     }
 
     function initDraftByAdmin() {
       if (!isAdminLoggedIn) return;
-      if (!confirm("確定要【完全重置】整個選秀嗎？進度與選人記錄將全部清除！")) return;
+      if (!confirm("確定要【完全重置】整個選秀嗎？")) return;
 
       const teamCount = parseInt(document.getElementById("teamCountSelect").value);
       const inputText = document.getElementById("customPlayersInput").value.trim();
@@ -1221,7 +1208,7 @@
       const targetPlayerCount = teamCount * 4;
 
       if (names.length !== targetPlayerCount) {
-        alert(`⚠️ 人數設定錯誤！${teamCount} 隊模式總數必須為 ${targetPlayerCount} 位（目前 ${names.length} 位）。`);
+        alert(`⚠️ 人數設定錯誤！${teamCount} 隊模式總數必須為 ${targetPlayerCount} 位。`);
         return;
       }
 
@@ -1248,12 +1235,12 @@
       });
 
       stagedPlayerId = null;
-      alert(`已成功重置並開啟 ${teamCount} 隊全新選秀！`);
+      alert(`已成功重置！`);
     }
 
     function clearAllSelections() {
       if (!isAdminLoggedIn) return;
-      if (!confirm("確定要清空所有選秀選擇嗎？球員名單將會保留。")) return;
+      if (!confirm("確定要清空所有選秀選擇嗎？")) return;
 
       db.ref("draft").transaction((currentData) => {
         if (!currentData) return currentData;
@@ -1270,7 +1257,6 @@
 
     function shuffleTeamOrders() {
       if (!isAdminLoggedIn && myRole !== "Admin") return;
-      
       const teamBoxes = ["Captain_A", "Captain_B", "Captain_C", "Captain_D", "Captain_E"];
       teamBoxes.forEach(cKey => {
         const ul = document.getElementById("team-" + cKey);
@@ -1320,17 +1306,15 @@
 
     function closeOnlineModal() { document.getElementById("onlineModal").style.display = "none"; }
 
-    function adminRemovePlayer(playerId, captainKey) {
+    function adminRemovePlayer(playerId) {
       if (!isAdminLoggedIn) return;
       if (!confirm("確定要撤銷此選擇嗎？")) return;
 
       db.ref("draft").transaction((currentData) => {
         if (!currentData) return currentData;
-
         if (currentData.players && currentData.players[playerId]) {
           currentData.players[playerId].pickedBy = null;
         }
-
         currentData.turnIndex = computeNextTurnIndex(currentData.players, currentData);
         return currentData;
       });
@@ -1348,7 +1332,6 @@
 
     function confirmPick() {
       if (!stagedPlayerId) return;
-
       const playerId = stagedPlayerId;
 
       db.ref("draft").transaction((currentData) => {
@@ -1366,10 +1349,7 @@
           if (p.pickedBy === expectedCaptain) targetTeamCount++;
         });
 
-        if (targetTeamCount >= 4) {
-          return currentData;
-        }
-
+        if (targetTeamCount >= 4) return currentData;
         if (myRole !== "Admin" && myRole !== expectedCaptain) return currentData; 
 
         if (currentData.players && currentData.players[playerId] && !currentData.players[playerId].pickedBy) {
@@ -1382,7 +1362,7 @@
         if (committed) {
           stagedPlayerId = null;
         } else {
-          alert("動作無效：該隊伍已滿 4 人、現在不是該隊伍的 Turn，或該球員已被其他人搶選！");
+          alert("動作無效！");
           stagedPlayerId = null;
         }
       });
@@ -1493,7 +1473,7 @@
           
           let liContent = `<span>${player.name}</span>`;
           if (isAdminLoggedIn) {
-            liContent += `<button class="btn-remove-player" onclick="adminRemovePlayer('${player.id}', '${player.pickedBy}')">❌ 撤銷</button>`;
+            liContent += `<button class="btn-remove-player" onclick="adminRemovePlayer('${player.id}')">❌ 撤銷</button>`;
           }
           li.innerHTML = liContent;
 

@@ -368,8 +368,9 @@
       padding: 20px; 
       border-radius: 12px; 
       width: 100%;
-      max-width: 400px; 
+      max-width: 420px; 
       text-align: center; 
+      position: relative;
     }
     .modal-content h3 { 
       margin-bottom: 12px; 
@@ -398,6 +399,46 @@
       padding: 6px 0; 
       border-bottom: 1px solid var(--border-color); 
       font-size: 0.9rem; 
+    }
+
+    /* Wheel Styling */
+    .wheel-wrapper {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin: 12px auto;
+    }
+    .wheel-pointer {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 12px solid transparent;
+      border-right: 12px solid transparent;
+      border-top: 22px solid #e76f51;
+      z-index: 10;
+    }
+    #wheelCanvas {
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    .order-results-box {
+      background: var(--box-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px;
+      margin-top: 10px;
+      max-height: 120px;
+      overflow-y: auto;
+      text-align: left;
+    }
+    .order-results-box ol {
+      padding-left: 20px;
+      font-size: 0.9rem;
     }
 
     /* Desktop View Adjustments */
@@ -499,6 +540,7 @@
     </div>
     
     <div class="admin-btn-group">
+      <button class="btn-admin-warn" onclick="startWheelProcess()">🎲 隨機決定隊長選秀順序</button>
       <button class="btn-admin-warn" onclick="updatePlayerListSafe()">📝 更新球員名單 (保留進度)</button>
       <button class="btn-admin" onclick="initDraftByAdmin()">🚀 完全重置並發佈新選秀</button>
       <button class="btn-admin-danger" onclick="clearAllSelections()">🧹 清空選人 (保留名單)</button>
@@ -543,6 +585,32 @@
       <!-- Randomize Order Button post completion -->
       <div class="shuffle-btn-container" id="shuffleContainer" style="display:none;">
         <button class="btn-admin-warn" style="width: auto; padding: 8px 16px;" onclick="shuffleTeamOrders()">🎲 隨機打亂隊伍成員順序</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Wheel Modal -->
+  <div class="modal" id="wheelModal">
+    <div class="modal-content">
+      <h3>🎡 隊長選秀順序抽籤</h3>
+      <p id="wheelStatusText" style="font-size:0.9rem; margin-bottom:6px;">準備抽籤中...</p>
+      
+      <div class="wheel-wrapper">
+        <div class="wheel-pointer"></div>
+        <canvas id="wheelCanvas" width="260" height="260"></canvas>
+      </div>
+
+      <div id="wheelAdminControls" style="display:none; margin-top:8px;">
+        <button class="btn-admin-warn" id="spinBtn" style="width:100%;" onclick="triggerNextSpin()">🎯 開始轉動轉盤</button>
+      </div>
+
+      <div class="order-results-box">
+        <p style="font-weight:bold; font-size:0.85rem; margin-bottom:4px; color:var(--primary-color);">抽籤結果順序：</p>
+        <ol id="wheelResultsList"></ol>
+      </div>
+
+      <div class="modal-btns">
+        <button id="closeWheelBtn" style="padding: 8px 16px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-color); border-radius:8px; cursor:pointer;" onclick="closeWheelModal()">關閉視窗</button>
       </div>
     </div>
   </div>
@@ -603,12 +671,30 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
-    const snakeOrderPresets = {
-      2: ["Captain_A", "Captain_B", "Captain_B", "Captain_A", "Captain_A", "Captain_B", "Captain_B", "Captain_A"],
-      3: ["Captain_A", "Captain_B", "Captain_C", "Captain_C", "Captain_B", "Captain_A", "Captain_A", "Captain_B", "Captain_C", "Captain_C", "Captain_B", "Captain_A"],
-      4: ["Captain_A", "Captain_B", "Captain_C", "Captain_D", "Captain_D", "Captain_C", "Captain_B", "Captain_A", "Captain_A", "Captain_B", "Captain_C", "Captain_D", "Captain_D", "Captain_C", "Captain_B", "Captain_A"],
-      5: ["Captain_A", "Captain_B", "Captain_C", "Captain_D", "Captain_E", "Captain_E", "Captain_D", "Captain_C", "Captain_B", "Captain_A", "Captain_A", "Captain_B", "Captain_C", "Captain_D", "Captain_E", "Captain_E", "Captain_D", "Captain_C", "Captain_B", "Captain_A"]
-    };
+    const baseCaptainList = ["Captain_A", "Captain_B", "Captain_C", "Captain_D", "Captain_E"];
+
+    // Dynamic Snake Order Builder based on custom captain sequence
+    function buildSnakeOrder(captainOrder) {
+      const order = [];
+      const numCaptains = captainOrder.length;
+      for (let round = 0; round < 4; round++) {
+        if (round % 2 === 0) {
+          for (let i = 0; i < numCaptains; i++) order.push(captainOrder[i]);
+        } else {
+          for (let i = numCaptains - 1; i >= 0; i--) order.push(captainOrder[i]);
+        }
+      }
+      return order;
+    }
+
+    // Dynamic preset resolver based on database state or fallback
+    function getSnakeOrder(data) {
+      const teamCount = (data && data.teamCount) ? data.teamCount : 4;
+      if (data && data.captainOrder && data.captainOrder.length === teamCount) {
+        return buildSnakeOrder(data.captainOrder);
+      }
+      return buildSnakeOrder(baseCaptainList.slice(0, teamCount));
+    }
 
     let myRole = "Viewer";
     let isAdminLoggedIn = false;
@@ -619,9 +705,14 @@
 
     const defaultNames = { Captain_A: "隊長 A", Captain_B: "隊長 B", Captain_C: "隊長 C", Captain_D: "隊長 D", Captain_E: "隊長 E" };
 
-    // Helper: Compute turnIndex based on player counts according to the snake order sequence
-    function computeNextTurnIndex(players, teamCount) {
-      const order = snakeOrderPresets[teamCount] || [];
+    // Wheel Variables
+    let currentWheelAngle = 0;
+    let wheelAnimationId = null;
+    const colors = ["#e76f51", "#2a9d8f", "#e9c46a", "#f4a261", "#2b5c8f"];
+
+    // Helper: Compute turnIndex based on player counts according to current snake sequence
+    function computeNextTurnIndex(players, data) {
+      const order = getSnakeOrder(data);
       let counts = { Captain_A: 0, Captain_B: 0, Captain_C: 0, Captain_D: 0, Captain_E: 0 };
       
       Object.values(players || {}).forEach(p => {
@@ -669,7 +760,6 @@
       const parsedPlayers = [];
       let modifiedCount = 0;
 
-      // Regex matching x or tbc with surrounding delimiters (- _ ( [ spaces)
       const cleanRegex = /\s*[-_\(\[]*\b(x|tbc|tbd)\b[\)\]]*\s*/gi;
 
       lines.forEach(line => {
@@ -836,6 +926,208 @@
       label.innerText = `3. 球員名單 (${count * 4} 位，英文逗號隔開)：`;
     }
 
+    // Interactive Visual Wheel Methods
+    function startWheelProcess() {
+      if (!isAdminLoggedIn) return;
+      const teamCount = parseInt(document.getElementById("teamCountSelect").value);
+      const candidates = baseCaptainList.slice(0, teamCount);
+
+      db.ref("wheelState").set({
+        active: true,
+        remainingCaptains: candidates,
+        drawnOrder: [],
+        targetAngle: 0,
+        isSpinning: false,
+        winner: null
+      });
+    }
+
+    function triggerNextSpin() {
+      if (!isAdminLoggedIn) return;
+      db.ref("wheelState").once("value", (snap) => {
+        const w = snap.val();
+        if (!w || !w.remainingCaptains || w.remainingCaptains.length === 0 || w.isSpinning) return;
+
+        const count = w.remainingCaptains.length;
+        const winnerIndex = Math.floor(Math.random() * count);
+        const arc = (2 * Math.PI) / count;
+        
+        // Calculate stop angle (aligned with top pointer at 270 deg)
+        const targetSectorAngle = (2 * Math.PI) - (winnerIndex * arc + arc / 2);
+        const extraRotations = (5 + Math.floor(Math.random() * 3)) * 2 * Math.PI;
+        const finalAngle = currentWheelAngle + extraRotations + (targetSectorAngle - (currentWheelAngle % (2 * Math.PI)));
+
+        db.ref("wheelState").update({
+          isSpinning: true,
+          targetAngle: finalAngle,
+          winningIndex: winnerIndex
+        });
+      });
+    }
+
+    function handleWheelStateChange(wData) {
+      const modal = document.getElementById("wheelModal");
+      const adminControls = document.getElementById("wheelAdminControls");
+      const statusText = document.getElementById("wheelStatusText");
+      const spinBtn = document.getElementById("spinBtn");
+      const cNames = (latestData && latestData.captainNames) ? latestData.captainNames : defaultNames;
+
+      if (!wData || !wData.active) {
+        modal.style.display = "none";
+        return;
+      }
+
+      modal.style.display = "flex";
+      adminControls.style.display = isAdminLoggedIn ? "block" : "none";
+
+      // Render Order List
+      const resultsList = document.getElementById("wheelResultsList");
+      resultsList.innerHTML = "";
+      const drawn = wData.drawnOrder || [];
+      drawn.forEach(capKey => {
+        const li = document.createElement("li");
+        li.innerText = cNames[capKey] || capKey;
+        resultsList.appendChild(li);
+      });
+
+      const remaining = wData.remainingCaptains || [];
+
+      if (remaining.length === 0) {
+        statusText.innerText = "🎉 順序完全決定！";
+        if (spinBtn) spinBtn.disabled = true;
+
+        if (isAdminLoggedIn && drawn.length > 0) {
+          db.ref("draft").transaction((curr) => {
+            if (!curr) return curr;
+            curr.captainOrder = drawn;
+            curr.turnIndex = computeNextTurnIndex(curr.players, curr);
+            return curr;
+          });
+        }
+      } else if (wData.isSpinning) {
+        statusText.innerText = "🎰 轉盤高速旋轉中...";
+        if (spinBtn) spinBtn.disabled = true;
+        animateWheel(wData.targetAngle, () => {
+          if (isAdminLoggedIn) {
+            const wIdx = wData.winningIndex;
+            const wonCaptain = remaining[wIdx];
+            const newRemaining = remaining.filter((_, idx) => idx !== wIdx);
+            const newDrawn = [...drawn, wonCaptain];
+
+            db.ref("wheelState").update({
+              isSpinning: false,
+              remainingCaptains: newRemaining,
+              drawnOrder: newDrawn,
+              winner: wonCaptain
+            });
+          }
+        });
+      } else {
+        if (wData.winner) {
+          statusText.innerText = `✨ 恭喜抽中：${cNames[wData.winner] || wData.winner}！`;
+        } else {
+          statusText.innerText = `準備抽第 ${drawn.length + 1} 位隊長... (剩餘 ${remaining.length} 位)`;
+        }
+        if (spinBtn) spinBtn.disabled = false;
+        drawWheel(currentWheelAngle, remaining, cNames);
+      }
+    }
+
+    function animateWheel(targetAngle, onComplete) {
+      const startAngle = currentWheelAngle;
+      const duration = 4000;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Ease Out Cubic
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+
+        currentWheelAngle = startAngle + (targetAngle - startAngle) * easeOut;
+        
+        if (latestData && db) {
+          db.ref("wheelState").once("value", (snap) => {
+            const w = snap.val();
+            const remaining = (w && w.remainingCaptains) ? w.remainingCaptains : [];
+            const cNames = (latestData && latestData.captainNames) ? latestData.captainNames : defaultNames;
+            drawWheel(currentWheelAngle, remaining, cNames);
+          });
+        }
+
+        if (progress < 1) {
+          wheelAnimationId = requestAnimationFrame(step);
+        } else {
+          currentWheelAngle = targetAngle;
+          if (onComplete) onComplete();
+        }
+      }
+
+      if (wheelAnimationId) cancelAnimationFrame(wheelAnimationId);
+      wheelAnimationId = requestAnimationFrame(step);
+    }
+
+    function drawWheel(angle, captains, cNames) {
+      const canvas = document.getElementById("wheelCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const width = canvas.width;
+      const height = canvas.height;
+      const radius = width / 2;
+
+      ctx.clearRect(0, 0, width, height);
+
+      if (!captains || captains.length === 0) {
+        ctx.fillStyle = "#888";
+        ctx.beginPath();
+        ctx.arc(radius, radius, radius, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("抽籤完畢", radius, radius + 5);
+        return;
+      }
+
+      const numSlices = captains.length;
+      const arc = (2 * Math.PI) / numSlices;
+
+      ctx.save();
+      ctx.translate(radius, radius);
+      ctx.rotate(angle);
+
+      for (let i = 0; i < numSlices; i++) {
+        const sliceAngle = i * arc;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, sliceAngle, sliceAngle + arc);
+        ctx.lineTo(0, 0);
+        ctx.fill();
+        ctx.stroke();
+
+        // Draw Labels
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "right";
+        ctx.rotate(sliceAngle + arc / 2);
+        const name = cNames[captains[i]] || captains[i];
+        ctx.fillText(name, radius - 15, 5);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function closeWheelModal() {
+      if (isAdminLoggedIn) {
+        db.ref("wheelState/active").set(false);
+      } else {
+        document.getElementById("wheelModal").style.display = "none";
+      }
+    }
+
     function updatePlayerListSafe() {
       if (!isAdminLoggedIn || !latestData) return;
 
@@ -876,7 +1168,6 @@
 
         const existingPlayers = currentData.players || {};
         
-        // Map existing players by name to preserve their pick status
         const existingByName = {};
         Object.values(existingPlayers).forEach(p => {
           if (p && p.name) existingByName[p.name.trim()] = p;
@@ -901,7 +1192,6 @@
               pickedBy: pickedBy
             };
           } else {
-            // New player: generate unique ID to avoid array index shifting
             const newId = 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
             updatedPlayers[newId] = {
               id: newId,
@@ -912,7 +1202,7 @@
         });
 
         currentData.players = updatedPlayers;
-        currentData.turnIndex = computeNextTurnIndex(updatedPlayers, teamCount);
+        currentData.turnIndex = computeNextTurnIndex(updatedPlayers, currentData);
 
         return currentData;
       }, (err, committed) => {
@@ -953,6 +1243,7 @@
         teamCount: teamCount,
         turnIndex: 0,
         captainNames: captainNames,
+        captainOrder: baseCaptainList.slice(0, teamCount),
         players: initialPlayers
       });
 
@@ -1035,13 +1326,12 @@
 
       db.ref("draft").transaction((currentData) => {
         if (!currentData) return currentData;
-        const teamCount = currentData.teamCount || 4;
 
         if (currentData.players && currentData.players[playerId]) {
           currentData.players[playerId].pickedBy = null;
         }
 
-        currentData.turnIndex = computeNextTurnIndex(currentData.players, teamCount);
+        currentData.turnIndex = computeNextTurnIndex(currentData.players, currentData);
         return currentData;
       });
     }
@@ -1064,30 +1354,27 @@
       db.ref("draft").transaction((currentData) => {
         if (!currentData) return currentData;
 
-        const teamCount = currentData.teamCount || 4;
-        const currentSnakeOrder = snakeOrderPresets[teamCount];
+        const snakeOrder = getSnakeOrder(currentData);
         const turnIndex = currentData.turnIndex;
 
-        if (turnIndex >= currentSnakeOrder.length) return currentData;
+        if (turnIndex >= snakeOrder.length) return currentData;
 
-        const expectedCaptain = currentSnakeOrder[turnIndex];
+        const expectedCaptain = snakeOrder[turnIndex];
 
-        // Enforce maximum of 4 players per team
         let targetTeamCount = 0;
         Object.values(currentData.players || {}).forEach(p => {
           if (p.pickedBy === expectedCaptain) targetTeamCount++;
         });
 
         if (targetTeamCount >= 4) {
-          return currentData; // Cannot pick more than 4 players for a team
+          return currentData;
         }
 
-        // Validate permissions: Must be current turn captain OR Admin
         if (myRole !== "Admin" && myRole !== expectedCaptain) return currentData; 
 
         if (currentData.players && currentData.players[playerId] && !currentData.players[playerId].pickedBy) {
           currentData.players[playerId].pickedBy = expectedCaptain;
-          currentData.turnIndex = computeNextTurnIndex(currentData.players, teamCount);
+          currentData.turnIndex = computeNextTurnIndex(currentData.players, currentData);
         }
 
         return currentData;
@@ -1105,7 +1392,7 @@
       if (!latestData) return;
 
       const teamCount = latestData.teamCount || 4;
-      const snakeOrder = snakeOrderPresets[teamCount];
+      const snakeOrder = getSnakeOrder(latestData);
       const turnIndex = latestData.turnIndex || 0;
       const players = latestData.players || {};
       const cNames = latestData.captainNames || defaultNames;
@@ -1221,6 +1508,7 @@
       });
     }
 
+    // Listeners
     db.ref("draft").on("value", (snapshot) => {
       const isFirstLoad = !latestData;
       const data = snapshot.val();
@@ -1232,6 +1520,10 @@
       }
 
       renderUI();
+    });
+
+    db.ref("wheelState").on("value", (snapshot) => {
+      handleWheelStateChange(snapshot.val());
     });
 
     initTheme();

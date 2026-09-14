@@ -849,33 +849,7 @@
         return;
       }
 
-      const existingPlayers = Object.values(latestData.players || {});
-      let changedPickedPlayer = null;
-
-      existingPlayers.forEach((p, idx) => {
-        if (p.pickedBy && newNames[idx] && p.name !== newNames[idx]) {
-          changedPickedPlayer = {
-            id: p.id,
-            oldName: p.name,
-            newName: newNames[idx],
-            pickedBy: p.pickedBy,
-            index: idx
-          };
-        }
-      });
-
-      if (changedPickedPlayer) {
-        const cName = latestData.captainNames[changedPickedPlayer.pickedBy] || changedPickedPlayer.pickedBy;
-        document.getElementById("replaceModalText").innerText = 
-          `已被【${cName}】選取的球員「${changedPickedPlayer.oldName}」名稱即將更換為「${changedPickedPlayer.newName}」。\n\n請選擇處置方式：`;
-
-        pendingReplaceCallback = (mode) => {
-          applyPlayerListUpdate(newNames, changedPickedPlayer, mode);
-        };
-        document.getElementById("replaceModal").style.display = "flex";
-      } else {
-        applyPlayerListUpdate(newNames, null, null);
-      }
+      applyPlayerListUpdate(newNames, null, null);
     }
 
     function resolvePlayerReplace(mode) {
@@ -900,18 +874,41 @@
         currentData.teamCount = teamCount;
         currentData.captainNames = captainNames;
 
+        const existingPlayers = currentData.players || {};
+        
+        // Map existing players by name to preserve their pick status
+        const existingByName = {};
+        Object.values(existingPlayers).forEach(p => {
+          if (p && p.name) existingByName[p.name.trim()] = p;
+        });
+
         let updatedPlayers = {};
-        newNames.forEach((name, idx) => {
-          const id = 'p' + (idx + 1);
-          const existing = currentData.players ? currentData.players[id] : null;
 
-          let pickedBy = existing ? existing.pickedBy : null;
+        newNames.forEach((name) => {
+          const trimmedName = name.trim();
+          
+          if (existingByName[trimmedName]) {
+            const existing = existingByName[trimmedName];
+            let pickedBy = existing.pickedBy;
 
-          if (replaceInfo && replaceInfo.id === id && replaceMode === 'repick') {
-            pickedBy = null;
+            if (replaceInfo && replaceInfo.oldName === trimmedName && replaceMode === 'repick') {
+              pickedBy = null;
+            }
+
+            updatedPlayers[existing.id] = {
+              id: existing.id,
+              name: trimmedName,
+              pickedBy: pickedBy
+            };
+          } else {
+            // New player: generate unique ID to avoid array index shifting
+            const newId = 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+            updatedPlayers[newId] = {
+              id: newId,
+              name: trimmedName,
+              pickedBy: null
+            };
           }
-
-          updatedPlayers[id] = { id: id, name: name, pickedBy: pickedBy };
         });
 
         currentData.players = updatedPlayers;
@@ -919,7 +916,7 @@
 
         return currentData;
       }, (err, committed) => {
-        if (committed) alert("✅ 已成功更新球員名單！");
+        if (committed) alert("✅ 已成功更新球員名單！已選人陣容與順序順利保留。");
         else alert("⚠️ 更新失敗，請重新嘗試。");
       });
     }
@@ -948,7 +945,7 @@
 
       const initialPlayers = {};
       names.forEach((name, idx) => {
-        const id = 'p' + (idx + 1);
+        const id = 'p_' + Date.now() + '_' + idx;
         initialPlayers[id] = { id: id, name: name, pickedBy: null };
       });
 

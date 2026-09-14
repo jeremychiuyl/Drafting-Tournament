@@ -543,6 +543,7 @@
       <button class="btn-admin" onclick="initDraftByAdmin()">🚀 完全重置並發佈新選秀</button>
       <button class="btn-admin-danger" onclick="clearAllSelections()">🧹 清空選人 (保留名單)</button>
       <button class="btn-admin-info" onclick="checkOnlineUsers()">👥 查看在線狀態</button>
+      <button class="btn-admin-danger" onclick="forceLogoutAllCaptains()">🚪 強制所有隊長登出 (Force Logout All)</button>
     </div>
   </div>
 
@@ -778,12 +779,46 @@
           mySessionRef.onDisconnect().remove();
         }
       });
+
+      // Listen to presence changes to handle force logout
+      db.ref("presence/sessions").on("value", (snapshot) => {
+        const sessions = snapshot.val() || {};
+        // If my current session ID is missing from server while I am acting as a Captain
+        if (mySessionRef && !sessions[mySessionRef.key] && myRole.startsWith("Captain_")) {
+          alert("⚠️ 管理員已強制將所有隊長登出，您已切換至觀眾模式。");
+          myRole = "Viewer";
+          document.getElementById("roleSelect").value = "Viewer";
+          stagedPlayerId = null;
+          mySessionRef = db.ref("presence/sessions").push();
+          updateSessionRole();
+          mySessionRef.onDisconnect().remove();
+          renderUI();
+        }
+      });
     }
 
     function updateSessionRole() {
       if (mySessionRef) {
         mySessionRef.set({ role: myRole, lastSeen: firebase.database.ServerValue.TIMESTAMP });
       }
+    }
+
+    // Force Logout All Captains Function
+    function forceLogoutAllCaptains() {
+      if (!isAdminLoggedIn) return;
+      if (!confirm("確定要強制將所有在線隊長登出嗎？")) return;
+
+      db.ref("presence/sessions").remove((err) => {
+        if (!err) {
+          alert("✅ 已成功強制將所有隊長登出！");
+          // Re-establish session for Admin
+          if (mySessionRef) {
+            mySessionRef = db.ref("presence/sessions").push();
+            updateSessionRole();
+            mySessionRef.onDisconnect().remove();
+          }
+        }
+      });
     }
 
     function handleRoleChange() {
@@ -918,7 +953,6 @@
         const winnerIndex = Math.floor(Math.random() * count);
         const arc = (2 * Math.PI) / count;
         
-        // Exact angle math: align sector center with pointer at 1.5 * PI (270 deg)
         const targetSectorCenter = winnerIndex * arc + arc / 2;
         const desiredFinalAngle = (1.5 * Math.PI) - targetSectorCenter;
         
@@ -989,7 +1023,7 @@
         }
         drawWheel(currentWheelAngle, [], cNames);
       } else if (wData.isSpinning) {
-        statusText.innerText = "🎰 ...";
+        statusText.innerText = "🎰 轉盤高速旋轉中...";
         adminControls.style.display = "none";
         adminDecisionPanel.style.display = "none";
 
@@ -1107,7 +1141,6 @@
       ctx.restore();
     }
 
-    // Apply Order & Map Directly to Custom Captain/Team Names (Item 2)
     function applyWheelOrderToDraft() {
       if (!isAdminLoggedIn) return;
 
@@ -1115,23 +1148,19 @@
         const w = snap.val();
         if (!w || !w.drawnOrder) return;
 
-        const drawnOrder = w.drawnOrder; // Wheel Picked Order: [Pick #1, Pick #2, Pick #3, ...]
+        const drawnOrder = w.drawnOrder; 
 
-        // Collect existing custom input names in position order
         const inputIds = ["nameInput-A", "nameInput-B", "nameInput-C", "nameInput-D", "nameInput-E"];
         const customNames = inputIds.map((id, index) => {
           const val = document.getElementById(id).value.trim();
           return val || defaultNames[baseCaptainList[index]];
         });
 
-        // Map custom names according to the Wheel Picked Order:
-        // Pick #1 gets Custom Name #1, Pick #2 gets Custom Name #2, etc.
         const newCaptainNames = {};
         drawnOrder.forEach((captainKey, pickedIndex) => {
           newCaptainNames[captainKey] = customNames[pickedIndex];
         });
 
-        // Fill remaining captains (if any) with defaults
         baseCaptainList.forEach((capKey) => {
           if (!newCaptainNames[capKey]) {
             newCaptainNames[capKey] = defaultNames[capKey];
@@ -1146,7 +1175,6 @@
           return curr;
         }, (err, committed) => {
           if (committed) {
-            // Update admin inputs so UI reflects updated order mapping
             document.getElementById("nameInput-A").value = newCaptainNames["Captain_A"] || "";
             document.getElementById("nameInput-B").value = newCaptainNames["Captain_B"] || "";
             document.getElementById("nameInput-C").value = newCaptainNames["Captain_C"] || "";

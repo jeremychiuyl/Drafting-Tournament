@@ -524,11 +524,11 @@
     <div class="admin-setting-group">
       <p style="font-size:0.95rem; font-weight:bold;">2. 自訂隊長/隊伍名稱：</p>
       <div class="admin-grid">
-        <input type="text" id="nameInput-A" placeholder="Captain A (隊長 A)">
-        <input type="text" id="nameInput-B" placeholder="Captain B (隊長 B)">
-        <input type="text" id="nameInput-C" placeholder="Captain C (隊長 C)">
-        <input type="text" id="nameInput-D" placeholder="Captain D (隊長 D)">
-        <input type="text" id="nameInput-E" placeholder="Captain E (隊長 E)">
+        <input type="text" id="nameInput-A" placeholder="Captain A (順序 #1)">
+        <input type="text" id="nameInput-B" placeholder="Captain B (順序 #2)">
+        <input type="text" id="nameInput-C" placeholder="Captain C (順序 #3)">
+        <input type="text" id="nameInput-D" placeholder="Captain D (順序 #4)">
+        <input type="text" id="nameInput-E" placeholder="Captain E (順序 #5)">
       </div>
     </div>
 
@@ -688,7 +688,7 @@
     let stagedPlayerId = null; 
     let mySessionRef = null;
 
-    const defaultNames = { Captain_A: "隊長 A", Captain_B: "隊長 B", Captain_C: "隊长 C", Captain_D: "隊長 D", Captain_E: "隊長 E" };
+    const defaultNames = { Captain_A: "隊長 A", Captain_B: "隊長 B", Captain_C: "隊長 C", Captain_D: "隊長 D", Captain_E: "隊長 E" };
 
     let currentWheelAngle = 0;
     let wheelAnimationId = null;
@@ -890,7 +890,7 @@
       label.innerText = `3. 球員名單 (${count * 4} 位，英文逗號隔開)：`;
     }
 
-    /* ---------------- WHEEL ENGINE (FIXED & ENHANCED) ---------------- */
+    /* ---------------- WHEEL ENGINE (ORDER ASSIGNMENT FIXED) ---------------- */
     function startWheelProcess() {
       if (!isAdminLoggedIn) return;
       const teamCount = parseInt(document.getElementById("teamCountSelect").value);
@@ -924,7 +924,6 @@
         
         const extraRounds = (5 + Math.floor(Math.random() * 3)) * 2 * Math.PI;
         
-        // Ensure angle always rotates forward
         let delta = (desiredFinalAngle - currentWheelAngle) % (2 * Math.PI);
         if (delta < 0) delta += 2 * Math.PI;
         const finalAngle = currentWheelAngle + extraRounds + delta;
@@ -964,7 +963,7 @@
         resultsList.appendChild(li);
       });
 
-      // Point 2: Auto-assign the last remaining captain without spinning
+      // Auto-assign the last remaining captain without spinning
       if (remaining.length === 1 && !wData.isSpinning && !wData.isFinished) {
         if (isAdminLoggedIn) {
           const lastCaptain = remaining[0];
@@ -983,7 +982,6 @@
         statusText.innerText = "🎉 所有隊長順序已順利抽籤完畢！";
         adminControls.style.display = "none";
 
-        // Point 3: Choice for Admin to Confirm or Cancel
         if (isAdminLoggedIn) {
           adminDecisionPanel.style.display = "flex";
         } else {
@@ -991,7 +989,7 @@
         }
         drawWheel(currentWheelAngle, [], cNames);
       } else if (wData.isSpinning) {
-        statusText.innerText = "🎰 轉盤高速旋轉中...";
+        statusText.innerText = "🎰 ...";
         adminControls.style.display = "none";
         adminDecisionPanel.style.display = "none";
 
@@ -1032,7 +1030,7 @@
       function step(now) {
         const elapsed = now - startTime;
         const progress = Math.min(elapsed / duration, 1);
-        const easeOut = 1 - Math.pow(1 - progress, 3); // Ease out cubic
+        const easeOut = 1 - Math.pow(1 - progress, 3);
 
         currentWheelAngle = startAngle + (targetAngle - startAngle) * easeOut;
 
@@ -1109,22 +1107,54 @@
       ctx.restore();
     }
 
-    // Point 3 Actions: Admin Options
+    // Apply Order & Map Directly to Custom Captain/Team Names (Item 2)
     function applyWheelOrderToDraft() {
       if (!isAdminLoggedIn) return;
+
       db.ref("wheelState").once("value", (snap) => {
         const w = snap.val();
         if (!w || !w.drawnOrder) return;
 
+        const drawnOrder = w.drawnOrder; // Wheel Picked Order: [Pick #1, Pick #2, Pick #3, ...]
+
+        // Collect existing custom input names in position order
+        const inputIds = ["nameInput-A", "nameInput-B", "nameInput-C", "nameInput-D", "nameInput-E"];
+        const customNames = inputIds.map((id, index) => {
+          const val = document.getElementById(id).value.trim();
+          return val || defaultNames[baseCaptainList[index]];
+        });
+
+        // Map custom names according to the Wheel Picked Order:
+        // Pick #1 gets Custom Name #1, Pick #2 gets Custom Name #2, etc.
+        const newCaptainNames = {};
+        drawnOrder.forEach((captainKey, pickedIndex) => {
+          newCaptainNames[captainKey] = customNames[pickedIndex];
+        });
+
+        // Fill remaining captains (if any) with defaults
+        baseCaptainList.forEach((capKey) => {
+          if (!newCaptainNames[capKey]) {
+            newCaptainNames[capKey] = defaultNames[capKey];
+          }
+        });
+
         db.ref("draft").transaction((curr) => {
           if (!curr) return curr;
-          curr.captainOrder = w.drawnOrder;
+          curr.captainOrder = drawnOrder;
+          curr.captainNames = newCaptainNames;
           curr.turnIndex = computeNextTurnIndex(curr.players, curr);
           return curr;
         }, (err, committed) => {
           if (committed) {
+            // Update admin inputs so UI reflects updated order mapping
+            document.getElementById("nameInput-A").value = newCaptainNames["Captain_A"] || "";
+            document.getElementById("nameInput-B").value = newCaptainNames["Captain_B"] || "";
+            document.getElementById("nameInput-C").value = newCaptainNames["Captain_C"] || "";
+            document.getElementById("nameInput-D").value = newCaptainNames["Captain_D"] || "";
+            document.getElementById("nameInput-E").value = newCaptainNames["Captain_E"] || "";
+
             db.ref("wheelState/active").set(false);
-            alert("✅ 順序已套用至實體選秀中！");
+            alert("✅ 轉盤順序與自訂隊長名稱已成功套用至選秀！");
           }
         });
       });

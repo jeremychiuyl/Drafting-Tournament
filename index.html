@@ -54,6 +54,48 @@
       cursor: pointer;
     }
 
+    /* Password Wrapper with Press-and-Hold Eye Icon */
+    .password-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 300px;
+      margin: 0 auto 12px auto;
+      display: flex;
+      align-items: center;
+    }
+    .password-wrapper input {
+      width: 100%;
+      max-width: 100%;
+      padding-right: 44px;
+      margin-bottom: 0 !important;
+    }
+    .btn-eye-hold {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 38px;
+      height: 38px;
+      border: none;
+      background: transparent;
+      color: var(--text-color);
+      opacity: 0.7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      padding: 0;
+    }
+    .btn-eye-hold:hover, .btn-eye-hold:active {
+      opacity: 1;
+      background: rgba(128, 128, 128, 0.15);
+    }
+    .btn-eye-hold svg {
+      width: 20px;
+      height: 20px;
+      pointer-events: none;
+    }
+
     /* Page Level Gate Protection */
     #pageGateOverlay {
       position: fixed;
@@ -489,8 +531,16 @@
   <div id="pageGateOverlay">
     <div class="modal-content" style="box-shadow: 0 8px 24px rgba(0,0,0,0.2);">
       <h2 style="color: var(--primary-color); margin-bottom: 8px;">🔒 訪問驗證</h2>
-      <p style="margin-bottom: 16px; font-size: 0.95rem; color: #666;">閒置超過 10 分鐘或首次進入，請先輸入訪問密碼：</p>
-      <input type="password" id="pageGatePasswordInput" placeholder="請輸入頁面密碼" style="margin-bottom: 12px; width: 100%;" onkeydown="if(event.key==='Enter') checkPagePasscode()">
+      <p style="margin-bottom: 16px; font-size: 0.95rem; color: #666;">請先輸入訪問密碼：</p>
+      <div class="password-wrapper" style="max-width: 100%;">
+        <input type="password" id="pageGatePasswordInput" placeholder="請輸入頁面密碼" onkeydown="if(event.key==='Enter') checkPagePasscode()">
+        <button type="button" class="btn-eye-hold" data-target="pageGatePasswordInput" title="按住顯示密碼" aria-label="按住顯示密碼">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
       <button type="button" class="btn-confirm" style="width: 100%; padding: 12px; font-size: 1rem;" onclick="checkPagePasscode()">解鎖並進入</button>
       <p id="pageGateError" style="color: red; margin-top: 10px; font-size: 0.85rem; display: none;">❌ 密碼錯誤，請重新輸入！</p>
     </div>
@@ -669,7 +719,15 @@
     <div class="modal-content">
       <h3>🔑 管理員驗證</h3>
       <p style="margin-bottom: 12px; font-size: 0.9rem; color: #888;">請輸入管理員密碼：</p>
-      <input type="password" id="adminPasswordInput" placeholder="密碼" style="margin-bottom: 12px;" onkeydown="if(event.key==='Enter') checkAdminPassword()">
+      <div class="password-wrapper">
+        <input type="password" id="adminPasswordInput" placeholder="密碼" onkeydown="if(event.key==='Enter') checkAdminPassword()">
+        <button type="button" class="btn-eye-hold" data-target="adminPasswordInput" title="按住顯示密碼" aria-label="按住顯示密碼">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
       <div class="modal-btns">
         <button type="button" class="btn-admin" onclick="checkAdminPassword()">登入</button>
         <button type="button" style="padding: 10px 16px; min-height: 44px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-color); border-radius:8px;" onclick="cancelAdminLogin()">取消</button>
@@ -706,8 +764,9 @@
     const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
     const STORAGE_KEY_LAST_ACTIVE = "happyDraft_lastActiveTimestamp";
     const STORAGE_KEY_PASSCODE = "happyDraft_savedPasscode";
+    const STORAGE_KEY_ADMIN_AUTH = "happyDraft_adminAuth";
 
-    let activePagePasscode = "1234"; // Default passcode fallback
+    let activePagePasscode = null; // Wait for Firebase load before locking on mismatch
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
@@ -747,6 +806,45 @@
     let wheelAnimationId = null;
     const colors = ["#e76f51", "#2a9d8f", "#e9c46a", "#f4a261", "#2b5c8f"];
 
+    /* ---------------- PRESS-AND-HOLD PASSWORD EYE ICON ---------------- */
+    function initPasswordEyeButtons() {
+      const eyeOpenSVG = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>`;
+      const eyeOffSVG = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>`;
+
+      document.querySelectorAll(".btn-eye-hold").forEach(btn => {
+        const targetId = btn.getAttribute("data-target");
+        const inputEl = document.getElementById(targetId);
+        if (!inputEl) return;
+
+        const showPassword = (e) => {
+          e.preventDefault();
+          inputEl.type = "text";
+          btn.innerHTML = eyeOffSVG;
+        };
+
+        const hidePassword = () => {
+          if (inputEl.type === "text") {
+            inputEl.type = "password";
+            btn.innerHTML = eyeOpenSVG;
+          }
+        };
+
+        btn.addEventListener("pointerdown", showPassword);
+        btn.addEventListener("pointerup", hidePassword);
+        btn.addEventListener("pointerleave", hidePassword);
+        btn.addEventListener("pointercancel", hidePassword);
+        btn.addEventListener("contextmenu", (e) => e.preventDefault());
+      });
+    }
+
     /* ---------------- 10-MIN INACTIVITY & PAGE PASSCODE PROTECTION ---------------- */
     function isGateLocked() {
       const overlay = document.getElementById("pageGateOverlay");
@@ -755,9 +853,22 @@
 
     function lockPageGate() {
       localStorage.removeItem(STORAGE_KEY_LAST_ACTIVE);
+      localStorage.removeItem(STORAGE_KEY_ADMIN_AUTH);
+      if (isAdminLoggedIn) {
+        isAdminLoggedIn = false;
+        myRole = "Viewer";
+        const roleSelect = document.getElementById("roleSelect");
+        if (roleSelect) roleSelect.value = "Viewer";
+        const badge = document.getElementById("adminBadge");
+        if (badge) badge.style.display = "none";
+        showAdminUI(false);
+        updateSessionRole();
+      }
       const overlay = document.getElementById("pageGateOverlay");
       if (overlay) {
-        document.getElementById("pageGatePasswordInput").value = "";
+        const gateInput = document.getElementById("pageGatePasswordInput");
+        gateInput.value = "";
+        gateInput.type = "password";
         document.getElementById("pageGateError").style.display = "none";
         overlay.style.display = "flex";
       }
@@ -765,10 +876,26 @@
 
     function unlockPageGate() {
       localStorage.setItem(STORAGE_KEY_LAST_ACTIVE, Date.now().toString());
-      localStorage.setItem(STORAGE_KEY_PASSCODE, activePagePasscode);
+      if (activePagePasscode) {
+        localStorage.setItem(STORAGE_KEY_PASSCODE, activePagePasscode);
+      }
       const overlay = document.getElementById("pageGateOverlay");
       if (overlay) {
         overlay.style.display = "none";
+      }
+    }
+
+    function restoreAdminSessionIfValid() {
+      if (localStorage.getItem(STORAGE_KEY_ADMIN_AUTH) === "true" && !isAdminLoggedIn) {
+        isAdminLoggedIn = true;
+        myRole = "Admin";
+        const roleSelect = document.getElementById("roleSelect");
+        if (roleSelect) roleSelect.value = "Admin";
+        const badge = document.getElementById("adminBadge");
+        if (badge) badge.style.display = "inline";
+        showAdminUI(true);
+        updateSessionRole();
+        renderUI();
       }
     }
 
@@ -776,7 +903,13 @@
       const lastActiveStr = localStorage.getItem(STORAGE_KEY_LAST_ACTIVE);
       const savedCode = localStorage.getItem(STORAGE_KEY_PASSCODE);
 
-      if (!lastActiveStr || savedCode !== activePagePasscode) {
+      if (!lastActiveStr || !savedCode) {
+        lockPageGate();
+        return false;
+      }
+
+      // If Firebase has loaded the current passcode, verify it matches
+      if (activePagePasscode !== null && savedCode !== activePagePasscode) {
         lockPageGate();
         return false;
       }
@@ -805,6 +938,7 @@
     function initInactivityWatchers() {
       if (verifySessionValidity()) {
         unlockPageGate();
+        restoreAdminSessionIfValid();
       }
 
       ["pointerdown", "touchstart", "keydown", "scroll"].forEach(evt => {
@@ -835,9 +969,12 @@
     function checkPagePasscode() {
       const input = document.getElementById("pageGatePasswordInput").value.trim();
       const errEl = document.getElementById("pageGateError");
-      if (input === activePagePasscode) {
+      const currentCode = activePagePasscode || "1234";
+      if (input === currentCode) {
+        activePagePasscode = currentCode;
         errEl.style.display = "none";
         unlockPageGate();
+        restoreAdminSessionIfValid();
       } else {
         errEl.style.display = "block";
       }
@@ -948,7 +1085,6 @@
       // Listen to presence changes to handle force logout
       db.ref("presence/sessions").on("value", (snapshot) => {
         const sessions = snapshot.val() || {};
-        // If my current session ID is missing from server while I am acting as a Captain
         if (mySessionRef && !sessions[mySessionRef.key] && myRole.startsWith("Captain_")) {
           alert("⚠️ 管理員已強制將所有隊長登出，您已切換至觀眾模式。");
           myRole = "Viewer";
@@ -976,7 +1112,6 @@
       db.ref("presence/sessions").remove((err) => {
         if (!err) {
           alert("✅ 已成功強制將所有隊長登出！");
-          // Re-establish session for Admin
           if (mySessionRef) {
             mySessionRef = db.ref("presence/sessions").push();
             updateSessionRole();
@@ -992,9 +1127,11 @@
 
       if (selected === "Admin") {
         if (!isAdminLoggedIn) {
-          document.getElementById("adminPasswordInput").value = "";
+          const adminInput = document.getElementById("adminPasswordInput");
+          adminInput.value = "";
+          adminInput.type = "password";
           document.getElementById("loginModal").style.display = "flex";
-          document.getElementById("adminPasswordInput").focus();
+          adminInput.focus();
         } else {
           myRole = "Admin";
           updateSessionRole();
@@ -1029,6 +1166,8 @@
       if (inputPw === ADMIN_PASSWORD) {
         isAdminLoggedIn = true;
         myRole = "Admin";
+        localStorage.setItem(STORAGE_KEY_ADMIN_AUTH, "true");
+        localStorage.setItem(STORAGE_KEY_LAST_ACTIVE, Date.now().toString());
         updateSessionRole();
         document.getElementById("loginModal").style.display = "none";
         document.getElementById("adminBadge").style.display = "inline";
@@ -1153,7 +1292,6 @@
       const remaining = wData.remainingCaptains || [];
       const drawn = wData.drawnOrder || [];
 
-      // Render Order List
       const resultsList = document.getElementById("wheelResultsList");
       resultsList.innerHTML = "";
       drawn.forEach(capKey => {
@@ -1162,7 +1300,6 @@
         resultsList.appendChild(li);
       });
 
-      // Auto-assign the last remaining captain without spinning
       if (remaining.length === 1 && !wData.isSpinning && !wData.isFinished) {
         if (isAdminLoggedIn) {
           const lastCaptain = remaining[0];
@@ -1719,9 +1856,17 @@
         activePagePasscode = code.toString();
         const inputSetting = document.getElementById("adminPasscodeSettingInput");
         if (inputSetting) inputSetting.value = activePagePasscode;
-        verifySessionValidity();
+        if (verifySessionValidity()) {
+          unlockPageGate();
+          restoreAdminSessionIfValid();
+        }
       } else {
+        activePagePasscode = "1234";
         db.ref("draftPasscode").set("1234");
+        if (verifySessionValidity()) {
+          unlockPageGate();
+          restoreAdminSessionIfValid();
+        }
       }
     });
 
@@ -1743,6 +1888,7 @@
     });
 
     initTheme();
+    initPasswordEyeButtons();
     initInactivityWatchers();
     initVisitorPresence();
     toggleAdminTeamMode();

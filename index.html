@@ -173,13 +173,10 @@
       max-width: 300px;
     }
 
-    /* Sticky Status Card */
+    /* Static Status Card (No longer floating/sticky) */
     .status-card { 
       text-align: center; 
       border-left: 6px solid var(--primary-color); 
-      position: sticky;
-      top: 10px;
-      z-index: 20;
     }
     .status-card h2 { 
       font-size: 1.25rem; 
@@ -241,7 +238,6 @@
       background: rgba(142, 36, 170, 0.05); 
       display: none; 
       position: relative;
-      z-index: 25;
     }
     .admin-section h3 { 
       margin-bottom: 12px; 
@@ -279,7 +275,7 @@
       grid-template-columns: 1fr;
       gap: 10px;
     }
-    .btn-admin, .btn-admin-danger, .btn-admin-info, .btn-admin-warn {
+    .btn-admin, .btn-admin-danger, .btn-admin-info, .btn-admin-warn, .btn-admin-teal {
       border: none;
       padding: 14px 12px;
       min-height: 48px;
@@ -293,7 +289,7 @@
       gap: 8px;
       width: 100%;
     }
-    .btn-admin:active, .btn-admin-danger:active, .btn-admin-info:active, .btn-admin-warn:active, .btn-confirm:active, .btn-cancel:active {
+    .btn-admin:active, .btn-admin-danger:active, .btn-admin-info:active, .btn-admin-warn:active, .btn-admin-teal:active, .btn-confirm:active, .btn-cancel:active {
       opacity: 0.8;
       transform: scale(0.99);
     }
@@ -301,6 +297,7 @@
     .btn-admin-danger { background: #d9534f; }
     .btn-admin-info { background: #0275d8; }
     .btn-admin-warn { background: #f0ad4e; }
+    .btn-admin-teal { background: #2a9d8f; }
 
     /* Layout Responsive Grid */
     .layout-grid { 
@@ -439,6 +436,8 @@
       max-width: 420px; 
       text-align: center; 
       position: relative;
+      max-height: 92vh;
+      overflow-y: auto;
     }
     .modal-content h3 { 
       margin-bottom: 12px; 
@@ -488,7 +487,7 @@
       border-top: 22px solid #e76f51;
       z-index: 10;
     }
-    #wheelCanvas {
+    #wheelCanvas, #captainWheelCanvas {
       width: 260px;
       height: 260px;
       border-radius: 50%;
@@ -531,7 +530,7 @@
   <div id="pageGateOverlay">
     <div class="modal-content" style="box-shadow: 0 8px 24px rgba(0,0,0,0.2);">
       <h2 style="color: var(--primary-color); margin-bottom: 8px;">🔒 訪問驗證</h2>
-      <p style="margin-bottom: 16px; font-size: 0.95rem; color: #666;">請先輸入訪問密碼：</p>
+      <p style="margin-bottom: 16px; font-size: 0.95rem; color: #666;">閒置超過 10 分鐘或首次進入，請先輸入訪問密碼：</p>
       <div class="password-wrapper" style="max-width: 100%;">
         <input type="password" id="pageGatePasswordInput" placeholder="請輸入頁面密碼" onkeydown="if(event.key==='Enter') checkPagePasscode()">
         <button type="button" class="btn-eye-hold" data-target="pageGatePasswordInput" title="按住顯示密碼" aria-label="按住顯示密碼">
@@ -573,7 +572,7 @@
     <span id="adminBadge" style="display:none; color: var(--admin-color); font-weight:bold;">[Admin 自由選擇模式]</span>
   </div>
 
-  <!-- Status Card -->
+  <!-- Status Card (Static / Non-Floating) -->
   <div class="card status-card">
     <h2 id="statusTitle">載入中...</h2>
     <p id="statusDesc">正在連接資料庫...</p>
@@ -619,13 +618,16 @@
     </div>
 
     <div class="admin-setting-group">
-      <p style="font-size:0.95rem; font-weight:bold;">2. 自訂隊長/隊伍名稱：</p>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+        <p style="font-size:0.95rem; font-weight:bold;">2. 自訂隊長/隊伍名稱：</p>
+        <button type="button" class="btn-admin-teal" style="width: auto; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;" onclick="startCaptainDrawProcess()">🎡 從名單隨機抽出隊長</button>
+      </div>
       <div class="admin-grid">
-        <input type="text" id="nameInput-A" placeholder="Captain A (順序 #1)">
-        <input type="text" id="nameInput-B" placeholder="Captain B (順序 #2)">
-        <input type="text" id="nameInput-C" placeholder="Captain C (順序 #3)">
-        <input type="text" id="nameInput-D" placeholder="Captain D (順序 #4)">
-        <input type="text" id="nameInput-E" placeholder="Captain E (順序 #5)">
+        <input type="text" id="nameInput-A" placeholder="Captain A">
+        <input type="text" id="nameInput-B" placeholder="Captain B">
+        <input type="text" id="nameInput-C" placeholder="Captain C">
+        <input type="text" id="nameInput-D" placeholder="Captain D">
+        <input type="text" id="nameInput-E" placeholder="Captain E">
       </div>
     </div>
 
@@ -635,12 +637,13 @@
     </div>
     
     <div class="admin-btn-group">
+      <button type="button" class="btn-admin-teal" onclick="startCaptainDrawProcess()">🎡 隨機抽出隊長 (自動連抽)</button>
       <button type="button" class="btn-admin-warn" onclick="startWheelProcess()">🎲 隨機決定隊長選秀順序</button>
       <button type="button" class="btn-admin-warn" onclick="updatePlayerListSafe()">📝 更新球員名單 (保留進度)</button>
       <button type="button" class="btn-admin" onclick="initDraftByAdmin()">🚀 完全重置並發佈新選秀</button>
       <button type="button" class="btn-admin-danger" onclick="clearAllSelections()">🧹 清空選人 (保留名單)</button>
       <button type="button" class="btn-admin-info" onclick="checkOnlineUsers()">👥 查看在線狀態</button>
-      <button type="button" class="btn-admin-danger" onclick="forceLogoutAllCaptains()">🚪 強制所有隊長登出 (Force Logout All)</button>
+      <button type="button" class="btn-admin-danger" style="grid-column: 1 / -1;" onclick="forceLogoutAllCaptains()">🚪 強制所有隊長登出 (Force Logout All)</button>
     </div>
   </div>
 
@@ -682,7 +685,38 @@
     </div>
   </div>
 
-  <!-- Synchronized Wheel Modal -->
+  <!-- Auto-Spinning Captain Selection Wheel Modal -->
+  <div class="modal" id="captainWheelModal">
+    <div class="modal-content">
+      <h3 style="color: var(--confirm-color);">🧢 隨機抽出隊長</h3>
+      <p id="captainWheelStatusText" style="font-size:0.9rem; margin-bottom:6px;">準備抽籤中...</p>
+      
+      <div class="wheel-wrapper">
+        <div class="wheel-pointer"></div>
+        <canvas id="captainWheelCanvas" width="260" height="260"></canvas>
+      </div>
+
+      <div id="captainWheelAdminControls" style="display:none; margin-top:8px;">
+        <button type="button" class="btn-admin-teal" id="startCaptainSpinBtn" style="width:100%;" onclick="startAutoCaptainDraw()">🎯 開始 (自動抽出全部隊長)</button>
+      </div>
+
+      <div id="captainDecisionPanel" style="display:none; margin-top:10px; gap:8px; flex-direction:column;">
+        <button type="button" class="btn-confirm" onclick="applyDrawnCaptainsToBoxes()">✅ 套用至隊伍名稱 (Apply Captains)</button>
+        <button type="button" class="btn-cancel" onclick="resetCaptainDrawProcess()">🔄 取消並重抽 (Redraw)</button>
+      </div>
+
+      <div class="order-results-box">
+        <p style="font-weight:bold; font-size:0.85rem; margin-bottom:4px; color:var(--confirm-color);">已抽出隊長名單：</p>
+        <ol id="captainWheelResultsList"></ol>
+      </div>
+
+      <div class="modal-btns">
+        <button type="button" style="padding: 10px 16px; min-height: 44px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-color); border-radius:8px;" onclick="closeCaptainWheelModal()">關閉視窗</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Synchronized Captain Order Wheel Modal -->
   <div class="modal" id="wheelModal">
     <div class="modal-content">
       <h3>🎡 隊長選秀順序抽籤</h3>
@@ -766,7 +800,7 @@
     const STORAGE_KEY_PASSCODE = "happyDraft_savedPasscode";
     const STORAGE_KEY_ADMIN_AUTH = "happyDraft_adminAuth";
 
-    let activePagePasscode = null; // Wait for Firebase load before locking on mismatch
+    let activePagePasscode = null;
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
@@ -788,7 +822,13 @@
 
     function getSnakeOrder(data) {
       const teamCount = (data && data.teamCount) ? data.teamCount : 4;
-      if (data && data.captainOrder && data.captainOrder.length === teamCount) {
+      const validSet = new Set(baseCaptainList.slice(0, teamCount));
+      if (
+        data &&
+        Array.isArray(data.captainOrder) &&
+        data.captainOrder.length === teamCount &&
+        data.captainOrder.every(c => validSet.has(c))
+      ) {
         return buildSnakeOrder(data.captainOrder);
       }
       return buildSnakeOrder(baseCaptainList.slice(0, teamCount));
@@ -804,7 +844,12 @@
 
     let currentWheelAngle = 0;
     let wheelAnimationId = null;
-    const colors = ["#e76f51", "#2a9d8f", "#e9c46a", "#f4a261", "#2b5c8f"];
+
+    let currentCaptainWheelAngle = 0;
+    let captainWheelAnimationId = null;
+    let captainAutoSpinTimer = null;
+
+    const colors = ["#e76f51", "#2a9d8f", "#e9c46a", "#f4a261", "#2b5c8f", "#6a4c93", "#1982c4", "#8ac926"];
 
     /* ---------------- PRESS-AND-HOLD PASSWORD EYE ICON ---------------- */
     function initPasswordEyeButtons() {
@@ -908,7 +953,6 @@
         return false;
       }
 
-      // If Firebase has loaded the current passcode, verify it matches
       if (activePagePasscode !== null && savedCode !== activePagePasscode) {
         lockPageGate();
         return false;
@@ -1042,7 +1086,6 @@
 
       const lines = rawText.split('\n');
       const parsedPlayers = [];
-      let modifiedCount = 0;
       const cleanRegex = /\s*[-_\(\[]*\b(x|tbc|tbd)\b[\)\]]*\s*/gi;
 
       lines.forEach(line => {
@@ -1051,7 +1094,6 @@
         if (match && match[1]) {
           let originalName = match[1].trim();
           let playerName = originalName.replace(cleanRegex, '').trim();
-          if (playerName !== originalName) modifiedCount++;
           if (playerName.length > 0) parsedPlayers.push(playerName);
         }
       });
@@ -1063,13 +1105,13 @@
 
       document.getElementById("customPlayersInput").value = parsedPlayers.join(", ");
       const count = parsedPlayers.length;
-      if (count === 8) document.getElementById("teamCountSelect").value = "2";
-      else if (count === 12) document.getElementById("teamCountSelect").value = "3";
-      else if (count === 16) document.getElementById("teamCountSelect").value = "4";
-      else if (count === 20) document.getElementById("teamCountSelect").value = "5";
+      if (count === 8 || count === 10) document.getElementById("teamCountSelect").value = "2";
+      else if (count === 12 || count === 15) document.getElementById("teamCountSelect").value = "3";
+      else if (count === 16 || count === 20) document.getElementById("teamCountSelect").value = "4";
+      else if (count === 25) document.getElementById("teamCountSelect").value = "5";
 
       toggleAdminTeamMode();
-      alert(`⚡ 成功解析 ${count} 位球員！`);
+      alert(`⚡ 成功解析 ${count} 位名單！\n(若是包含隊長的總名單，可按「🎡 從名單隨機抽出隊長」自動抽出並扣除隊長)`);
     }
 
     function initVisitorPresence() {
@@ -1082,7 +1124,6 @@
         }
       });
 
-      // Listen to presence changes to handle force logout
       db.ref("presence/sessions").on("value", (snapshot) => {
         const sessions = snapshot.val() || {};
         if (mySessionRef && !sessions[mySessionRef.key] && myRole.startsWith("Captain_")) {
@@ -1104,7 +1145,6 @@
       }
     }
 
-    // Force Logout All Captains Function
     function forceLogoutAllCaptains() {
       if (!isAdminLoggedIn) return;
       if (!confirm("確定要強制將所有在線隊長登出嗎？")) return;
@@ -1229,7 +1269,268 @@
       label.innerText = `3. 球員名單 (${count * 4} 位，英文逗號隔開)：`;
     }
 
-    /* ---------------- WHEEL ENGINE (ORDER ASSIGNMENT FIXED) ---------------- */
+    /* ---------------- AUTO-SPINNING CAPTAIN SELECTION WHEEL ---------------- */
+    function startCaptainDrawProcess() {
+      if (!isAdminLoggedIn) return;
+      const teamCount = parseInt(document.getElementById("teamCountSelect").value);
+      const rawInput = document.getElementById("customPlayersInput").value.trim();
+      const candidates = rawInput.split(",").map(s => s.trim()).filter(s => s.length > 0);
+
+      if (candidates.length < teamCount) {
+        alert(`⚠️ 球員名單人數不足！目前需要抽出 ${teamCount} 位隊長，請先在「3. 球員名單」輸入至少 ${teamCount} 個名字。`);
+        return;
+      }
+
+      if (captainAutoSpinTimer) {
+        clearTimeout(captainAutoSpinTimer);
+        captainAutoSpinTimer = null;
+      }
+      currentCaptainWheelAngle = 0;
+
+      db.ref("captainWheelState").set({
+        active: true,
+        requiredCount: teamCount,
+        originalCandidates: candidates,
+        remainingCandidates: candidates,
+        drawnCaptains: [],
+        targetAngle: 0,
+        isSpinning: false,
+        winner: null,
+        isFinished: false
+      });
+    }
+
+    function startAutoCaptainDraw() {
+      if (!isAdminLoggedIn) return;
+      const btn = document.getElementById("startCaptainSpinBtn");
+      if (btn) btn.disabled = true;
+      triggerNextCaptainSpin();
+    }
+
+    function triggerNextCaptainSpin() {
+      if (!isAdminLoggedIn) return;
+      db.ref("captainWheelState").once("value", (snap) => {
+        const cw = snap.val();
+        if (!cw || !cw.active || cw.isSpinning || cw.isFinished) return;
+
+        const remaining = cw.remainingCandidates || [];
+        const drawn = cw.drawnCaptains || [];
+        const needed = cw.requiredCount - drawn.length;
+
+        if (needed <= 0 || remaining.length === 0) {
+          db.ref("captainWheelState").update({ isFinished: true, isSpinning: false });
+          return;
+        }
+
+        // If remaining candidates equals exact remaining needed, auto-fill without spinning
+        if (remaining.length <= needed) {
+          db.ref("captainWheelState").update({
+            remainingCandidates: [],
+            drawnCaptains: [...drawn, ...remaining],
+            winner: remaining[remaining.length - 1],
+            isSpinning: false,
+            isFinished: true
+          });
+          return;
+        }
+
+        const count = remaining.length;
+        const winnerIndex = Math.floor(Math.random() * count);
+        const arc = (2 * Math.PI) / count;
+
+        const targetSectorCenter = winnerIndex * arc + arc / 2;
+        const desiredFinalAngle = (1.5 * Math.PI) - targetSectorCenter;
+        const extraRounds = (4 + Math.floor(Math.random() * 2)) * 2 * Math.PI;
+
+        let delta = (desiredFinalAngle - currentCaptainWheelAngle) % (2 * Math.PI);
+        if (delta < 0) delta += 2 * Math.PI;
+        const finalAngle = currentCaptainWheelAngle + extraRounds + delta;
+
+        db.ref("captainWheelState").update({
+          isSpinning: true,
+          targetAngle: finalAngle,
+          winningIndex: winnerIndex
+        });
+      });
+    }
+
+    function handleCaptainWheelStateChange(cwData) {
+      const modal = document.getElementById("captainWheelModal");
+      const adminControls = document.getElementById("captainWheelAdminControls");
+      const decisionPanel = document.getElementById("captainDecisionPanel");
+      const statusText = document.getElementById("captainWheelStatusText");
+      const startBtn = document.getElementById("startCaptainSpinBtn");
+
+      if (!cwData || !cwData.active) {
+        modal.style.display = "none";
+        if (captainAutoSpinTimer) {
+          clearTimeout(captainAutoSpinTimer);
+          captainAutoSpinTimer = null;
+        }
+        return;
+      }
+
+      modal.style.display = "flex";
+
+      const remaining = cwData.remainingCandidates || [];
+      const drawn = cwData.drawnCaptains || [];
+      const requiredCount = cwData.requiredCount || 4;
+
+      const resultsList = document.getElementById("captainWheelResultsList");
+      resultsList.innerHTML = "";
+      drawn.forEach((name, idx) => {
+        const li = document.createElement("li");
+        const label = ["A", "B", "C", "D", "E"][idx] || (idx + 1);
+        li.innerText = `隊伍 ${label} 隊長：${name}`;
+        resultsList.appendChild(li);
+      });
+
+      if (cwData.isFinished || drawn.length >= requiredCount) {
+        statusText.innerText = `🎉 已成功抽出全部 ${drawn.length} 位隊長！`;
+        adminControls.style.display = "none";
+        decisionPanel.style.display = isAdminLoggedIn ? "flex" : "none";
+        drawGenericWheel("captainWheelCanvas", currentCaptainWheelAngle, [], "抽籤完成！");
+      } else if (cwData.isSpinning) {
+        statusText.innerText = `🎰 正在抽出第 ${drawn.length + 1} / ${requiredCount} 位隊長...`;
+        adminControls.style.display = "none";
+        decisionPanel.style.display = "none";
+
+        animateCaptainWheel(cwData.targetAngle, () => {
+          if (isAdminLoggedIn) {
+            const wIdx = cwData.winningIndex;
+            const wonName = remaining[wIdx];
+            const newRemaining = remaining.filter((_, idx) => idx !== wIdx);
+            const newDrawn = [...drawn, wonName];
+            const done = newDrawn.length >= requiredCount || newRemaining.length === 0;
+
+            db.ref("captainWheelState").update({
+              isSpinning: false,
+              remainingCandidates: newRemaining,
+              drawnCaptains: newDrawn,
+              winner: wonName,
+              isFinished: done
+            }, () => {
+              if (!done) {
+                // Automatically trigger the next spin after a brief 900ms pause to show the winner
+                captainAutoSpinTimer = setTimeout(() => {
+                  triggerNextCaptainSpin();
+                }, 900);
+              }
+            });
+          }
+        });
+      } else {
+        decisionPanel.style.display = "none";
+        if (drawn.length === 0) {
+          adminControls.style.display = isAdminLoggedIn ? "block" : "none";
+          if (startBtn) startBtn.disabled = false;
+          statusText.innerText = `點擊「開始」將自動連續抽出 ${requiredCount} 位隊長 (共 ${remaining.length} 人參與)`;
+        } else {
+          adminControls.style.display = "none";
+          statusText.innerText = `✨ 抽中隊長：${cwData.winner}！即將自動抽下一位...`;
+        }
+        drawGenericWheel("captainWheelCanvas", currentCaptainWheelAngle, remaining, "抽籤完成！");
+      }
+    }
+
+    function animateCaptainWheel(targetAngle, onComplete) {
+      const startAngle = currentCaptainWheelAngle;
+      const duration = 2600; // Snappy 2.6s spin per captain for smooth auto-sequence
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+
+        currentCaptainWheelAngle = startAngle + (targetAngle - startAngle) * easeOut;
+
+        db.ref("captainWheelState").once("value", (snap) => {
+          const cw = snap.val();
+          const remaining = (cw && cw.remainingCandidates) ? cw.remainingCandidates : [];
+          drawGenericWheel("captainWheelCanvas", currentCaptainWheelAngle, remaining, "抽籤完成！");
+        });
+
+        if (progress < 1) {
+          captainWheelAnimationId = requestAnimationFrame(step);
+        } else {
+          currentCaptainWheelAngle = targetAngle;
+          if (onComplete) onComplete();
+        }
+      }
+
+      if (captainWheelAnimationId) cancelAnimationFrame(captainWheelAnimationId);
+      captainWheelAnimationId = requestAnimationFrame(step);
+    }
+
+    function applyDrawnCaptainsToBoxes() {
+      if (!isAdminLoggedIn) return;
+      db.ref("captainWheelState").once("value", (snap) => {
+        const cw = snap.val();
+        if (!cw || !cw.drawnCaptains) return;
+
+        const drawn = cw.drawnCaptains;
+        const inputIds = ["nameInput-A", "nameInput-B", "nameInput-C", "nameInput-D", "nameInput-E"];
+
+        // Fill drawn names into Step 2 Captain/Team Name inputs
+        inputIds.forEach((id, idx) => {
+          const el = document.getElementById(id);
+          if (el && drawn[idx]) {
+            el.value = drawn[idx];
+          }
+        });
+
+        // Remove drawn captains from Step 3 player pool list so they aren't drafted twice
+        const drawnSet = new Set(drawn.map(n => n.trim()));
+        const rawPlayers = document.getElementById("customPlayersInput").value.trim();
+        const remainingPlayers = rawPlayers
+          .split(",")
+          .map(s => s.trim())
+          .filter(s => s.length > 0 && !drawnSet.has(s));
+
+        document.getElementById("customPlayersInput").value = remainingPlayers.join(", ");
+
+        // Also update captainNames in Firebase right away if draft exists
+        const teamCount = parseInt(document.getElementById("teamCountSelect").value);
+        const captainNames = {
+          Captain_A: document.getElementById("nameInput-A").value.trim() || defaultNames.Captain_A,
+          Captain_B: document.getElementById("nameInput-B").value.trim() || defaultNames.Captain_B
+        };
+        if (teamCount >= 3) captainNames.Captain_C = document.getElementById("nameInput-C").value.trim() || defaultNames.Captain_C;
+        if (teamCount >= 4) captainNames.Captain_D = document.getElementById("nameInput-D").value.trim() || defaultNames.Captain_D;
+        if (teamCount >= 5) captainNames.Captain_E = document.getElementById("nameInput-E").value.trim() || defaultNames.Captain_E;
+
+        db.ref("draft").once("value", (draftSnap) => {
+          if (draftSnap.exists()) {
+            db.ref("draft/captainNames").set(captainNames);
+          }
+        });
+
+        db.ref("captainWheelState/active").set(false);
+        alert(`✅ 已將 ${drawn.join("、")} 填入隊長名稱框，並從候選球員名單中自動移除！\n(剩餘 ${remainingPlayers.length} 位候選球員)`);
+      });
+    }
+
+    function resetCaptainDrawProcess() {
+      if (!isAdminLoggedIn) return;
+      if (confirm("確定要取消這次抽出結果並重抽隊長嗎？")) {
+        startCaptainDrawProcess();
+      }
+    }
+
+    function closeCaptainWheelModal() {
+      if (captainAutoSpinTimer) {
+        clearTimeout(captainAutoSpinTimer);
+        captainAutoSpinTimer = null;
+      }
+      if (isAdminLoggedIn) {
+        db.ref("captainWheelState/active").set(false);
+      } else {
+        document.getElementById("captainWheelModal").style.display = "none";
+      }
+    }
+
+    /* ---------------- CAPTAIN DRAFT ORDER WHEEL ENGINE (FIXED) ---------------- */
     function startWheelProcess() {
       if (!isAdminLoggedIn) return;
       const teamCount = parseInt(document.getElementById("teamCountSelect").value);
@@ -1274,13 +1575,23 @@
       });
     }
 
+    function getCurrentInputCaptainNames() {
+      return {
+        Captain_A: document.getElementById("nameInput-A").value.trim() || (latestData && latestData.captainNames && latestData.captainNames.Captain_A) || defaultNames.Captain_A,
+        Captain_B: document.getElementById("nameInput-B").value.trim() || (latestData && latestData.captainNames && latestData.captainNames.Captain_B) || defaultNames.Captain_B,
+        Captain_C: document.getElementById("nameInput-C").value.trim() || (latestData && latestData.captainNames && latestData.captainNames.Captain_C) || defaultNames.Captain_C,
+        Captain_D: document.getElementById("nameInput-D").value.trim() || (latestData && latestData.captainNames && latestData.captainNames.Captain_D) || defaultNames.Captain_D,
+        Captain_E: document.getElementById("nameInput-E").value.trim() || (latestData && latestData.captainNames && latestData.captainNames.Captain_E) || defaultNames.Captain_E
+      };
+    }
+
     function handleWheelStateChange(wData) {
       const modal = document.getElementById("wheelModal");
       const adminControls = document.getElementById("wheelAdminControls");
       const adminDecisionPanel = document.getElementById("adminDecisionPanel");
       const statusText = document.getElementById("wheelStatusText");
       const spinBtn = document.getElementById("spinBtn");
-      const cNames = (latestData && latestData.captainNames) ? latestData.captainNames : defaultNames;
+      const cNames = isAdminLoggedIn ? getCurrentInputCaptainNames() : ((latestData && latestData.captainNames) ? latestData.captainNames : defaultNames);
 
       if (!wData || !wData.active) {
         modal.style.display = "none";
@@ -1294,9 +1605,9 @@
 
       const resultsList = document.getElementById("wheelResultsList");
       resultsList.innerHTML = "";
-      drawn.forEach(capKey => {
+      drawn.forEach((capKey, idx) => {
         const li = document.createElement("li");
-        li.innerText = cNames[capKey] || capKey;
+        li.innerText = `第 ${idx + 1} 順位：${cNames[capKey] || capKey}`;
         resultsList.appendChild(li);
       });
 
@@ -1373,7 +1684,7 @@
         db.ref("wheelState").once("value", (snap) => {
           const w = snap.val();
           const remaining = (w && w.remainingCaptains) ? w.remainingCaptains : [];
-          const cNames = (latestData && latestData.captainNames) ? latestData.captainNames : defaultNames;
+          const cNames = isAdminLoggedIn ? getCurrentInputCaptainNames() : ((latestData && latestData.captainNames) ? latestData.captainNames : defaultNames);
           drawWheel(currentWheelAngle, remaining, cNames);
         });
 
@@ -1390,7 +1701,12 @@
     }
 
     function drawWheel(angle, captains, cNames) {
-      const canvas = document.getElementById("wheelCanvas");
+      const labels = (captains || []).map(capKey => cNames[capKey] || capKey);
+      drawGenericWheel("wheelCanvas", angle, labels, "抽籤完成！");
+    }
+
+    function drawGenericWheel(canvasId, angle, items, finishedText) {
+      const canvas = document.getElementById(canvasId);
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
       const width = canvas.width;
@@ -1399,7 +1715,7 @@
 
       ctx.clearRect(0, 0, width, height);
 
-      if (!captains || captains.length === 0) {
+      if (!items || items.length === 0) {
         ctx.fillStyle = "#2a9d8f";
         ctx.beginPath();
         ctx.arc(radius, radius, radius, 0, 2 * Math.PI);
@@ -1407,11 +1723,11 @@
         ctx.fillStyle = "#fff";
         ctx.font = "bold 18px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("抽籤完成！", radius, radius + 6);
+        ctx.fillText(finishedText, radius, radius + 6);
         return;
       }
 
-      const numSlices = captains.length;
+      const numSlices = items.length;
       const arc = (2 * Math.PI) / numSlices;
 
       ctx.save();
@@ -1432,11 +1748,10 @@
 
         ctx.save();
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 14px sans-serif";
+        ctx.font = numSlices > 12 ? "bold 11px sans-serif" : "bold 14px sans-serif";
         ctx.textAlign = "right";
         ctx.rotate(sliceAngle + arc / 2);
-        const name = cNames[captains[i]] || captains[i];
-        ctx.fillText(name, radius - 15, 5);
+        ctx.fillText(items[i], radius - 14, 4);
         ctx.restore();
       }
 
@@ -1448,44 +1763,41 @@
 
       db.ref("wheelState").once("value", (snap) => {
         const w = snap.val();
-        if (!w || !w.drawnOrder) return;
+        if (!w || !w.drawnOrder || w.drawnOrder.length === 0) return;
 
-        const drawnOrder = w.drawnOrder; 
+        // Keep each captain's name anchored to their own slot (Captain_A..E)
+        // and apply drawnOrder directly as the pick sequence!
+        const drawnOrder = w.drawnOrder;
+        const teamCount = drawnOrder.length;
+        const currentNames = getCurrentInputCaptainNames();
 
-        const inputIds = ["nameInput-A", "nameInput-B", "nameInput-C", "nameInput-D", "nameInput-E"];
-        const customNames = inputIds.map((id, index) => {
-          const val = document.getElementById(id).value.trim();
-          return val || defaultNames[baseCaptainList[index]];
-        });
+        const captainNames = {
+          Captain_A: currentNames.Captain_A,
+          Captain_B: currentNames.Captain_B
+        };
+        if (teamCount >= 3) captainNames.Captain_C = currentNames.Captain_C;
+        if (teamCount >= 4) captainNames.Captain_D = currentNames.Captain_D;
+        if (teamCount >= 5) captainNames.Captain_E = currentNames.Captain_E;
 
-        const newCaptainNames = {};
-        drawnOrder.forEach((captainKey, pickedIndex) => {
-          newCaptainNames[captainKey] = customNames[pickedIndex];
-        });
+        db.ref("draft").once("value", (draftSnap) => {
+          const curr = draftSnap.val() || {};
+          const updatedDraft = {
+            ...curr,
+            teamCount: teamCount,
+            captainOrder: drawnOrder,
+            captainNames: captainNames
+          };
+          updatedDraft.turnIndex = computeNextTurnIndex(updatedDraft.players || {}, updatedDraft);
 
-        baseCaptainList.forEach((capKey) => {
-          if (!newCaptainNames[capKey]) {
-            newCaptainNames[capKey] = defaultNames[capKey];
-          }
-        });
-
-        db.ref("draft").transaction((curr) => {
-          if (!curr) return curr;
-          curr.captainOrder = drawnOrder;
-          curr.captainNames = newCaptainNames;
-          curr.turnIndex = computeNextTurnIndex(curr.players, curr);
-          return curr;
-        }, (err, committed) => {
-          if (committed) {
-            document.getElementById("nameInput-A").value = newCaptainNames["Captain_A"] || "";
-            document.getElementById("nameInput-B").value = newCaptainNames["Captain_B"] || "";
-            document.getElementById("nameInput-C").value = newCaptainNames["Captain_C"] || "";
-            document.getElementById("nameInput-D").value = newCaptainNames["Captain_D"] || "";
-            document.getElementById("nameInput-E").value = newCaptainNames["Captain_E"] || "";
-
-            db.ref("wheelState/active").set(false);
-            alert("✅ 轉盤順序與自訂隊長名稱已成功套用至選秀！");
-          }
+          db.ref("draft").update(updatedDraft, (err) => {
+            if (!err) {
+              db.ref("wheelState/active").set(false);
+              const orderDisplay = drawnOrder.map((k, i) => `${i + 1}. ${captainNames[k]}`).join(" → ");
+              alert(`✅ 選秀順序已成功套用！\n順序：${orderDisplay}`);
+            } else {
+              alert("❌ 套用失敗，請檢查網絡連線。");
+            }
+          });
         });
       });
     }
@@ -1507,14 +1819,18 @@
 
     /* ---------------- DRAFT & UI METHODS ---------------- */
     function updatePlayerListSafe() {
-      if (!isAdminLoggedIn || !latestData) return;
+      if (!isAdminLoggedIn) {
+        alert("⚠️ 請先登入管理員身份！");
+        return;
+      }
+
       const teamCount = parseInt(document.getElementById("teamCountSelect").value);
       const inputText = document.getElementById("customPlayersInput").value.trim();
-      let newNames = inputText.split(",").map(s => s.trim()).filter(s => s.length > 0);
+      const newNames = inputText.split(",").map(s => s.trim()).filter(s => s.length > 0);
       const targetCount = teamCount * 4;
 
       if (newNames.length !== targetCount) {
-        alert(`⚠️ 人數不符合！${teamCount} 隊模式需要 ${targetCount} 位球員。`);
+        alert(`⚠️ 人數不符合！${teamCount} 隊模式需要 ${targetCount} 位球員（目前輸入了 ${newNames.length} 位）。`);
         return;
       }
 
@@ -1526,35 +1842,64 @@
       if (teamCount >= 4) captainNames.Captain_D = document.getElementById("nameInput-D").value.trim() || defaultNames.Captain_D;
       if (teamCount >= 5) captainNames.Captain_E = document.getElementById("nameInput-E").value.trim() || defaultNames.Captain_E;
 
-      db.ref("draft").transaction((currentData) => {
-        if (!currentData) return currentData;
-
-        currentData.teamCount = teamCount;
-        currentData.captainNames = captainNames;
-
+      db.ref("draft").once("value", (snap) => {
+        const currentData = snap.val() || {};
         const existingPlayers = currentData.players || {};
         const existingByName = {};
+
         Object.values(existingPlayers).forEach(p => {
           if (p && p.name) existingByName[p.name.trim()] = p;
         });
 
-        let updatedPlayers = {};
-        newNames.forEach((name) => {
+        const validCaps = new Set(baseCaptainList.slice(0, teamCount));
+        const updatedPlayers = {};
+
+        newNames.forEach((name, idx) => {
           const trimmedName = name.trim();
           if (existingByName[trimmedName]) {
             const existing = existingByName[trimmedName];
-            updatedPlayers[existing.id] = { id: existing.id, name: trimmedName, pickedBy: existing.pickedBy };
+            const validPickedBy = (existing.pickedBy && validCaps.has(existing.pickedBy)) ? existing.pickedBy : null;
+            updatedPlayers[existing.id] = {
+              id: existing.id,
+              name: trimmedName,
+              pickedBy: validPickedBy
+            };
           } else {
-            const newId = 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-            updatedPlayers[newId] = { id: newId, name: trimmedName, pickedBy: null };
+            const newId = 'p_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).substr(2, 4);
+            updatedPlayers[newId] = {
+              id: newId,
+              name: trimmedName,
+              pickedBy: null
+            };
           }
         });
 
-        currentData.players = updatedPlayers;
-        currentData.turnIndex = computeNextTurnIndex(updatedPlayers, currentData);
-        return currentData;
-      }, (err, committed) => {
-        if (committed) alert("✅ 已成功更新球員名單！");
+        // Keep existing captainOrder if valid for the selected teamCount, otherwise reset to default A..E
+        let nextCaptainOrder = baseCaptainList.slice(0, teamCount);
+        if (
+          Array.isArray(currentData.captainOrder) &&
+          currentData.captainOrder.length === teamCount &&
+          currentData.captainOrder.every(c => validCaps.has(c))
+        ) {
+          nextCaptainOrder = currentData.captainOrder;
+        }
+
+        const nextDraft = {
+          teamCount: teamCount,
+          captainNames: captainNames,
+          captainOrder: nextCaptainOrder,
+          players: updatedPlayers
+        };
+        nextDraft.turnIndex = computeNextTurnIndex(updatedPlayers, nextDraft);
+
+        db.ref("draft").set(nextDraft, (err) => {
+          if (!err) {
+            stagedPlayerId = null;
+            alert("✅ 已成功更新球員名單與隊伍設定（並保留已選進度）！");
+          } else {
+            alert("❌ 更新失敗，請檢查網絡連線！");
+          }
+        });
       });
     }
 
@@ -1568,7 +1913,7 @@
       const targetPlayerCount = teamCount * 4;
 
       if (names.length !== targetPlayerCount) {
-        alert(`⚠️ 人數設定錯誤！${teamCount} 隊模式總數必須為 ${targetPlayerCount} 位。`);
+        alert(`⚠️ 人數設定錯誤！${teamCount} 隊模式總數必須為 ${targetPlayerCount} 位（目前為 ${names.length} 位）。`);
         return;
       }
 
@@ -1885,6 +2230,10 @@
 
     db.ref("wheelState").on("value", (snapshot) => {
       handleWheelStateChange(snapshot.val());
+    });
+
+    db.ref("captainWheelState").on("value", (snapshot) => {
+      handleCaptainWheelStateChange(snapshot.val());
     });
 
     initTheme();

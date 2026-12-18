@@ -173,7 +173,7 @@
       max-width: 300px;
     }
 
-    /* Static Status Card (No longer floating/sticky) */
+    /* Static Status Card */
     .status-card { 
       text-align: center; 
       border-left: 6px solid var(--primary-color); 
@@ -530,7 +530,7 @@
   <div id="pageGateOverlay">
     <div class="modal-content" style="box-shadow: 0 8px 24px rgba(0,0,0,0.2);">
       <h2 style="color: var(--primary-color); margin-bottom: 8px;">🔒 訪問驗證</h2>
-      <p style="margin-bottom: 16px; font-size: 0.95rem; color: #666;">閒置超過 10 分鐘或首次進入，請先輸入訪問密碼：</p>
+      <p style="margin-bottom: 16px; font-size: 0.95rem; color: #666;">閒置超過 10 分鐘或首次進入，請先輸入訪問密碼（或管理員密碼）：</p>
       <div class="password-wrapper" style="max-width: 100%;">
         <input type="password" id="pageGatePasswordInput" placeholder="請輸入頁面密碼" onkeydown="if(event.key==='Enter') checkPagePasscode()">
         <button type="button" class="btn-eye-hold" data-target="pageGatePasswordInput" title="按住顯示密碼" aria-label="按住顯示密碼">
@@ -618,10 +618,7 @@
     </div>
 
     <div class="admin-setting-group">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
-        <p style="font-size:0.95rem; font-weight:bold;">2. 自訂隊長/隊伍名稱：</p>
-        <button type="button" class="btn-admin-teal" style="width: auto; min-height: 36px; padding: 6px 12px; font-size: 0.85rem;" onclick="startCaptainDrawProcess()">🎡 從名單隨機抽出隊長</button>
-      </div>
+      <p style="font-size:0.95rem; font-weight:bold;">2. 自訂隊長/隊伍名稱：</p>
       <div class="admin-grid">
         <input type="text" id="nameInput-A" placeholder="Captain A">
         <input type="text" id="nameInput-B" placeholder="Captain B">
@@ -637,7 +634,7 @@
     </div>
     
     <div class="admin-btn-group">
-      <button type="button" class="btn-admin-teal" onclick="startCaptainDrawProcess()">🎡 隨機抽出隊長 (自動連抽)</button>
+      <button type="button" class="btn-admin-teal" onclick="startCaptainDrawProcess()">🎡 隨機抽出隊長</button>
       <button type="button" class="btn-admin-warn" onclick="startWheelProcess()">🎲 隨機決定隊長選秀順序</button>
       <button type="button" class="btn-admin-warn" onclick="updatePlayerListSafe()">📝 更新球員名單 (保留進度)</button>
       <button type="button" class="btn-admin" onclick="initDraftByAdmin()">🚀 完全重置並發佈新選秀</button>
@@ -697,7 +694,7 @@
       </div>
 
       <div id="captainWheelAdminControls" style="display:none; margin-top:8px;">
-        <button type="button" class="btn-admin-teal" id="startCaptainSpinBtn" style="width:100%;" onclick="startAutoCaptainDraw()">🎯 開始 (自動抽出全部隊長)</button>
+        <button type="button" class="btn-admin-teal" id="startCaptainSpinBtn" style="width:100%;" onclick="startAutoCaptainDraw()">🎯 開始 (抽出全部隊長)</button>
       </div>
 
       <div id="captainDecisionPanel" style="display:none; margin-top:10px; gap:8px; flex-direction:column;">
@@ -930,30 +927,40 @@
       }
     }
 
+    function activateAdminMode() {
+      isAdminLoggedIn = true;
+      myRole = "Admin";
+      localStorage.setItem(STORAGE_KEY_ADMIN_AUTH, "true");
+      localStorage.setItem(STORAGE_KEY_LAST_ACTIVE, Date.now().toString());
+
+      const roleSelect = document.getElementById("roleSelect");
+      if (roleSelect) roleSelect.value = "Admin";
+      const badge = document.getElementById("adminBadge");
+      if (badge) badge.style.display = "inline";
+
+      showAdminUI(true);
+      populateAdminInputsFromData();
+      updateSessionRole();
+      renderUI();
+    }
+
     function restoreAdminSessionIfValid() {
       if (localStorage.getItem(STORAGE_KEY_ADMIN_AUTH) === "true" && !isAdminLoggedIn) {
-        isAdminLoggedIn = true;
-        myRole = "Admin";
-        const roleSelect = document.getElementById("roleSelect");
-        if (roleSelect) roleSelect.value = "Admin";
-        const badge = document.getElementById("adminBadge");
-        if (badge) badge.style.display = "inline";
-        showAdminUI(true);
-        updateSessionRole();
-        renderUI();
+        activateAdminMode();
       }
     }
 
     function verifySessionValidity() {
       const lastActiveStr = localStorage.getItem(STORAGE_KEY_LAST_ACTIVE);
       const savedCode = localStorage.getItem(STORAGE_KEY_PASSCODE);
+      const isAdminSaved = localStorage.getItem(STORAGE_KEY_ADMIN_AUTH) === "true";
 
-      if (!lastActiveStr || !savedCode) {
+      if (!lastActiveStr || (!savedCode && !isAdminSaved)) {
         lockPageGate();
         return false;
       }
 
-      if (activePagePasscode !== null && savedCode !== activePagePasscode) {
+      if (!isAdminSaved && activePagePasscode !== null && savedCode !== activePagePasscode) {
         lockPageGate();
         return false;
       }
@@ -1014,6 +1021,16 @@
       const input = document.getElementById("pageGatePasswordInput").value.trim();
       const errEl = document.getElementById("pageGateError");
       const currentCode = activePagePasscode || "1234";
+
+      // If admin enters the Admin password at the first login page, unlock & log in as Admin immediately
+      if (input === ADMIN_PASSWORD) {
+        activePagePasscode = currentCode;
+        errEl.style.display = "none";
+        unlockPageGate();
+        activateAdminMode();
+        return;
+      }
+
       if (input === currentCode) {
         activePagePasscode = currentCode;
         errEl.style.display = "none";
@@ -1111,7 +1128,7 @@
       else if (count === 25) document.getElementById("teamCountSelect").value = "5";
 
       toggleAdminTeamMode();
-      alert(`⚡ 成功解析 ${count} 位名單！\n(若是包含隊長的總名單，可按「🎡 從名單隨機抽出隊長」自動抽出並扣除隊長)`);
+      alert(`⚡ 成功解析 ${count} 位名單！\n(若是包含隊長的總名單，可按「🎡 隨機抽出隊長」抽出並扣除隊長)`);
     }
 
     function initVisitorPresence() {
@@ -1174,8 +1191,10 @@
           adminInput.focus();
         } else {
           myRole = "Admin";
+          document.getElementById("adminBadge").style.display = "inline";
           updateSessionRole();
           showAdminUI(true);
+          renderUI();
         }
       } else if (selected.startsWith("Captain_")) {
         db.ref("presence/sessions").once("value", (snapshot) => {
@@ -1204,16 +1223,8 @@
     function checkAdminPassword() {
       const inputPw = document.getElementById("adminPasswordInput").value.trim();
       if (inputPw === ADMIN_PASSWORD) {
-        isAdminLoggedIn = true;
-        myRole = "Admin";
-        localStorage.setItem(STORAGE_KEY_ADMIN_AUTH, "true");
-        localStorage.setItem(STORAGE_KEY_LAST_ACTIVE, Date.now().toString());
-        updateSessionRole();
         document.getElementById("loginModal").style.display = "none";
-        document.getElementById("adminBadge").style.display = "inline";
-        showAdminUI(true);
-        populateAdminInputsFromData();
-        renderUI();
+        activateAdminMode();
       } else {
         alert("⚠️ 密碼錯誤，請重新輸入！");
         document.getElementById("adminPasswordInput").value = "";
@@ -1322,7 +1333,6 @@
           return;
         }
 
-        // If remaining candidates equals exact remaining needed, auto-fill without spinning
         if (remaining.length <= needed) {
           db.ref("captainWheelState").update({
             remainingCandidates: [],
@@ -1411,7 +1421,6 @@
               isFinished: done
             }, () => {
               if (!done) {
-                // Automatically trigger the next spin after a brief 900ms pause to show the winner
                 captainAutoSpinTimer = setTimeout(() => {
                   triggerNextCaptainSpin();
                 }, 900);
@@ -1424,7 +1433,7 @@
         if (drawn.length === 0) {
           adminControls.style.display = isAdminLoggedIn ? "block" : "none";
           if (startBtn) startBtn.disabled = false;
-          statusText.innerText = `點擊「開始」將自動連續抽出 ${requiredCount} 位隊長 (共 ${remaining.length} 人參與)`;
+          statusText.innerText = `點擊「開始」將連續抽出 ${requiredCount} 位隊長 (共 ${remaining.length} 人參與)`;
         } else {
           adminControls.style.display = "none";
           statusText.innerText = `✨ 抽中隊長：${cwData.winner}！即將自動抽下一位...`;
@@ -1435,7 +1444,7 @@
 
     function animateCaptainWheel(targetAngle, onComplete) {
       const startAngle = currentCaptainWheelAngle;
-      const duration = 2600; // Snappy 2.6s spin per captain for smooth auto-sequence
+      const duration = 2600;
       const startTime = performance.now();
 
       function step(now) {
@@ -1472,7 +1481,6 @@
         const drawn = cw.drawnCaptains;
         const inputIds = ["nameInput-A", "nameInput-B", "nameInput-C", "nameInput-D", "nameInput-E"];
 
-        // Fill drawn names into Step 2 Captain/Team Name inputs
         inputIds.forEach((id, idx) => {
           const el = document.getElementById(id);
           if (el && drawn[idx]) {
@@ -1480,7 +1488,6 @@
           }
         });
 
-        // Remove drawn captains from Step 3 player pool list so they aren't drafted twice
         const drawnSet = new Set(drawn.map(n => n.trim()));
         const rawPlayers = document.getElementById("customPlayersInput").value.trim();
         const remainingPlayers = rawPlayers
@@ -1490,7 +1497,6 @@
 
         document.getElementById("customPlayersInput").value = remainingPlayers.join(", ");
 
-        // Also update captainNames in Firebase right away if draft exists
         const teamCount = parseInt(document.getElementById("teamCountSelect").value);
         const captainNames = {
           Captain_A: document.getElementById("nameInput-A").value.trim() || defaultNames.Captain_A,
@@ -1530,7 +1536,7 @@
       }
     }
 
-    /* ---------------- CAPTAIN DRAFT ORDER WHEEL ENGINE (FIXED) ---------------- */
+    /* ---------------- CAPTAIN DRAFT ORDER WHEEL ENGINE ---------------- */
     function startWheelProcess() {
       if (!isAdminLoggedIn) return;
       const teamCount = parseInt(document.getElementById("teamCountSelect").value);
@@ -1765,8 +1771,6 @@
         const w = snap.val();
         if (!w || !w.drawnOrder || w.drawnOrder.length === 0) return;
 
-        // Keep each captain's name anchored to their own slot (Captain_A..E)
-        // and apply drawnOrder directly as the pick sequence!
         const drawnOrder = w.drawnOrder;
         const teamCount = drawnOrder.length;
         const currentNames = getCurrentInputCaptainNames();
@@ -1874,7 +1878,6 @@
           }
         });
 
-        // Keep existing captainOrder if valid for the selected teamCount, otherwise reset to default A..E
         let nextCaptainOrder = baseCaptainList.slice(0, teamCount);
         if (
           Array.isArray(currentData.captainOrder) &&
